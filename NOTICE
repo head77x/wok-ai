@@ -1,0 +1,10 @@
+Wok.AI
+Free, open-source Korean Lark-equivalent collaboration suite.
+Copyright 2026 Brandon Chung
+
+This product includes software developed as Vibe Prefab
+(https://github.com/head77x/vibe-prefab), licensed under the Apache License 2.0.
+See node_modules/vibe-prefab/NOTICE and node_modules/vibe-prefab/LICENSE.
+
+Lark and Feishu are trademarks of their respective owners. Wok.AI is an independent
+open-source project and is not affiliated with Lark, Feishu, or ByteDance.

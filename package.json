@@ -1,0 +1,27 @@
+{
+  "name": "wok-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wok.AI — Free open-source Lark-equivalent collaboration suite built with Vibe Prefab for AWS Lambda + DynamoDB + S3",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx apps/wok/server/dev.ts",
+    "build": "node apps/wok/build.mjs",
+    "typecheck": "tsc -p apps/wok/tsconfig.json",
+    "test": "npm run build && node --test apps/wok/dist/app.test.mjs apps/wok/dist/api.test.mjs",
+    "manifest": "node node_modules/vibe-prefab/tools/component-manifest.mjs"
+  },
+  "dependencies": {
+    "vibe-prefab": "github:head77x/vibe-prefab#main"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "name": "wok-api",
+  "class": "WokApi",
+  "version": "0.1.0",
+  "language": "typescript",
+  "description": "Wok.AI HTTP API: auth, messenger, docs, wiki, base, calendar, tasks, drive, approval, contacts, search, and Phase 2 suite lists.",
+  "platform": "any",
+  "properties": {
+    "database": {
+      "type": "Address",
+      "description": "document database",
+      "default": {
+        "thing": "store",
+        "component": "database"
+      }
+    },
+    "storage": {
+      "type": "Address",
+      "description": "object storage",
+      "default": {
+        "thing": "files",
+        "component": "storage"
+      }
+    },
+    "auth": {
+      "type": "Address",
+      "description": "password hashing and JWT",
+      "default": {
+        "thing": "auth",
+        "component": "auth-session"
+      }
+    },
+    "server": {
+      "type": "Address",
+      "description": "http-server, http-lambda, or http-memory",
+      "default": {
+        "thing": "http",
+        "component": "http-server"
+      }
+    },
+    "search": {
+      "type": "Address",
+      "description": "text-search",
+      "default": {
+        "thing": "search",
+        "component": "text-search"
+      }
+    },
+    "table": {
+      "type": "string",
+      "description": "Logical table name.",
+      "default": "main"
+    },
+    "tenant": {
+      "type": "string",
+      "description": "Tenant id.",
+      "default": "hanbit"
+    },
+    "serveStatic": {
+      "type": "boolean",
+      "description": "When true, GET / and /index.html answer the built frontend HTML.",
+      "default": false
+    },
+    "staticHtml": {
+      "type": "string",
+      "description": "Built single-file HTML for local hosting.",
+      "default": ""
+    },
+    "presignUploads": {
+      "type": "boolean",
+      "description": "Ask storage-s3 for presigned URLs.",
+      "default": false
+    }
+  },
+  "actions": {
+    "onRequest": {
+      "description": "HTTP servers deliver unmatched routes here.",
+      "payload": {
+        "sender": {
+          "type": "string",
+          "description": "The sender.",
+          "required": true
+        },
+        "id": {
+          "type": "string",
+          "description": "The id.",
+          "required": true
+        },
+        "method": {
+          "type": "string",
+          "description": "The method.",
+          "required": true
+        },
+        "path": {
+          "type": "string",
+          "description": "The path.",
+          "required": true
+        },
+        "query": {
+          "type": "Record<string, string>",
+          "description": "The query.",
+          "required": true
+        },
+        "params": {
+          "type": "Record<string, string>",
+          "description": "The params.",
+          "required": true
+        },
+        "headers": {
+          "type": "Record<string, string>",
+          "description": "The headers.",
+          "required": true
+        },
+        "body": {
+          "type": "string",
+          "description": "The body.",
+          "required": true
+        }
+      }
+    },
+    "onHash": {
+      "description": "Seed hashing replies.",
+      "payload": {
+        "hash": {
+          "type": "string | undefined",
+          "description": "The hash."
+        },
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        },
+        "context": {
+          "type": "{ userId: string; } | undefined",
+          "description": "The context."
+        }
+      }
+    },
+    "onSeedMeta": {
+      "description": "After META lookup during seed.",
+      "payload": {
+        "item": {
+          "type": "DatabaseItem | null | undefined",
+          "description": "The item."
+        },
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        }
+      }
+    },
+    "onSeedWrite": {
+      "description": "on seed write.",
+      "payload": {
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        }
+      }
+    },
+    "onSeedFile": {
+      "description": "on seed file."
+    },
+    "onJob": {
+      "description": "Database and auth replies for in-flight HTTP jobs."
+    }
+  },
+  "lifecycle": [
+    "start"
+  ],
+  "tags": [
+    "wok",
+    "api"
+  ]
+}

@@ -1,0 +1,718 @@
+{
+  "name": "wok-shell",
+  "class": "WokShell",
+  "version": "0.1.0",
+  "language": "typescript",
+  "description": "Wok.AI workspace shell: login, navigation, module screens, and Cmd/Ctrl+K search.",
+  "platform": "any",
+  "properties": {
+    "api": {
+      "type": "Address",
+      "description": "The api.",
+      "default": {
+        "thing": "net",
+        "component": "api"
+      }
+    },
+    "toast": {
+      "type": "Address",
+      "description": "The toast.",
+      "default": {
+        "thing": "toast",
+        "component": "toast"
+      }
+    },
+    "dialog": {
+      "type": "Address",
+      "description": "The dialog.",
+      "default": {
+        "thing": "dialog",
+        "component": "message-dialog"
+      }
+    },
+    "download": {
+      "type": "Address",
+      "description": "The download.",
+      "default": {
+        "thing": "download",
+        "component": "file-download"
+      }
+    },
+    "picker": {
+      "type": "Address | null",
+      "description": "The picker.",
+      "default": null
+    },
+    "zip": {
+      "type": "Address",
+      "description": "The zip.",
+      "default": {
+        "thing": "zip",
+        "component": "zip-codec"
+      }
+    },
+    "ooxml": {
+      "type": "Address",
+      "description": "The ooxml.",
+      "default": {
+        "thing": "ooxml",
+        "component": "ooxml-package"
+      }
+    },
+    "docx": {
+      "type": "Address",
+      "description": "The docx.",
+      "default": {
+        "thing": "docx",
+        "component": "docx-codec"
+      }
+    },
+    "document": {
+      "type": "Address",
+      "description": "The document.",
+      "default": {
+        "thing": "doc-editor",
+        "component": "document"
+      }
+    },
+    "editor": {
+      "type": "Address",
+      "description": "The editor.",
+      "default": {
+        "thing": "doc-editor",
+        "component": "rich-text-editor"
+      }
+    },
+    "token": {
+      "type": "string",
+      "description": "The token.",
+      "default": ""
+    },
+    "module": {
+      "type": "ModuleId",
+      "description": "The module.",
+      "default": "messenger"
+    },
+    "dark": {
+      "type": "boolean",
+      "description": "The dark.",
+      "default": false
+    }
+  },
+  "actions": {
+    "onLogin": {
+      "description": "on login."
+    },
+    "onEmail": {
+      "description": "on email.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onPassword": {
+      "description": "on password.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        },
+        "context": {
+          "type": "{ email: string; } | undefined",
+          "description": "The context."
+        }
+      }
+    },
+    "onNav": {
+      "description": "on nav.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "onMenu": {
+      "description": "on menu.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "onKey": {
+      "description": "on key.",
+      "payload": {
+        "key": {
+          "type": "string | undefined",
+          "description": "The key."
+        },
+        "ctrl": {
+          "type": "boolean | undefined",
+          "description": "The ctrl."
+        }
+      }
+    },
+    "onMe": {
+      "description": "on me."
+    },
+    "onSide": {
+      "description": "on side.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        },
+        "item": {
+          "type": "string | undefined",
+          "description": "The item."
+        }
+      }
+    },
+    "onSideSearch": {
+      "description": "on side search.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onTree": {
+      "description": "on tree.",
+      "payload": {
+        "path": {
+          "type": "string | undefined",
+          "description": "The path."
+        },
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onCreate": {
+      "description": "on create."
+    },
+    "onMessage": {
+      "description": "on message.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onMessageMenu": {
+      "description": "on message menu."
+    },
+    "onMsgAction": {
+      "description": "on msg action.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "onSendText": {
+      "description": "on send text.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onReplyText": {
+      "description": "on reply text.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onEditText": {
+      "description": "on edit text.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onDocAction": {
+      "description": "on doc action.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "onDocSelection": {
+      "description": "on doc selection.",
+      "payload": {
+        "nodes": {
+          "type": "string[] | undefined",
+          "description": "The nodes."
+        },
+        "context": {
+          "type": "{ style: string; } | undefined",
+          "description": "The context."
+        }
+      }
+    },
+    "onDocSnapshot": {
+      "description": "on doc snapshot.",
+      "payload": {
+        "node": {
+          "type": "unknown",
+          "description": "The node."
+        },
+        "context": {
+          "type": "{ save?: boolean | undefined; export?: boolean | undefined; } | undefined",
+          "description": "The context."
+        }
+      }
+    },
+    "onDocxEncoded": {
+      "description": "on docx encoded.",
+      "payload": {
+        "package": {
+          "type": "unknown",
+          "description": "The package."
+        },
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        }
+      }
+    },
+    "onOoxmlWritten": {
+      "description": "on ooxml written.",
+      "payload": {
+        "files": {
+          "type": "unknown",
+          "description": "The files."
+        },
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        }
+      }
+    },
+    "onZipPacked": {
+      "description": "on zip packed.",
+      "payload": {
+        "bytes": {
+          "type": "unknown",
+          "description": "The bytes."
+        },
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        }
+      }
+    },
+    "onComment": {
+      "description": "on comment.",
+      "payload": {
+        "button": {
+          "type": "string | undefined",
+          "description": "The button."
+        },
+        "value": {
+          "type": "string | undefined",
+          "description": "The value."
+        }
+      }
+    },
+    "onFind": {
+      "description": "on find.",
+      "payload": {
+        "findText": {
+          "type": "string | undefined",
+          "description": "The find text."
+        }
+      }
+    },
+    "onWikiPage": {
+      "description": "on wiki page.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onBaseTab": {
+      "description": "on base tab.",
+      "payload": {
+        "tabIndex": {
+          "type": "number | undefined",
+          "description": "The tab index."
+        }
+      }
+    },
+    "onBaseAction": {
+      "description": "on base action.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "onBaseRow": {
+      "description": "on base row.",
+      "payload": {
+        "row": {
+          "type": "number | undefined",
+          "description": "The row."
+        }
+      }
+    },
+    "onBaseCard": {
+      "description": "on base card.",
+      "payload": {
+        "card": {
+          "type": "string | undefined",
+          "description": "The card."
+        }
+      }
+    },
+    "onBaseMove": {
+      "description": "on base move.",
+      "payload": {
+        "card": {
+          "type": "string | undefined",
+          "description": "The card."
+        },
+        "to": {
+          "type": "string | undefined",
+          "description": "The to."
+        }
+      }
+    },
+    "onSaveRecord": {
+      "description": "on save record."
+    },
+    "onRecordName": {
+      "description": "on record name.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onRecordAmount": {
+      "description": "on record amount.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        },
+        "context": {
+          "type": "{ name: string; } | undefined",
+          "description": "The context."
+        }
+      }
+    },
+    "onCalAction": {
+      "description": "on cal action.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "onCalDate": {
+      "description": "on cal date.",
+      "payload": {
+        "date": {
+          "type": "string | undefined",
+          "description": "The date."
+        }
+      }
+    },
+    "onCalSlot": {
+      "description": "on cal slot.",
+      "payload": {
+        "start": {
+          "type": "string | undefined",
+          "description": "The start."
+        },
+        "end": {
+          "type": "string | undefined",
+          "description": "The end."
+        }
+      }
+    },
+    "onCalEvent": {
+      "description": "on cal event.",
+      "payload": {
+        "id": {
+          "type": "string | undefined",
+          "description": "The id."
+        }
+      }
+    },
+    "onSaveEvent": {
+      "description": "on save event."
+    },
+    "onEventTitle": {
+      "description": "on event title.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onRsvp": {
+      "description": "on rsvp."
+    },
+    "onTaskTab": {
+      "description": "on task tab.",
+      "payload": {
+        "tabIndex": {
+          "type": "number | undefined",
+          "description": "The tab index."
+        }
+      }
+    },
+    "onTaskRow": {
+      "description": "on task row.",
+      "payload": {
+        "row": {
+          "type": "number | undefined",
+          "description": "The row."
+        }
+      }
+    },
+    "onTaskCard": {
+      "description": "on task card.",
+      "payload": {
+        "card": {
+          "type": "string | undefined",
+          "description": "The card."
+        }
+      }
+    },
+    "onTaskMove": {
+      "description": "on task move.",
+      "payload": {
+        "card": {
+          "type": "string | undefined",
+          "description": "The card."
+        },
+        "to": {
+          "type": "string | undefined",
+          "description": "The to."
+        }
+      }
+    },
+    "onDriveAction": {
+      "description": "on drive action.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "onDriveTree": {
+      "description": "on drive tree.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onDriveRow": {
+      "description": "on drive row.",
+      "payload": {
+        "row": {
+          "type": "number | undefined",
+          "description": "The row."
+        }
+      }
+    },
+    "onApprovalNew": {
+      "description": "on approval new.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "onApprovalPick": {
+      "description": "on approval pick.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onApprove": {
+      "description": "on approve."
+    },
+    "onReject": {
+      "description": "on reject."
+    },
+    "onOrg": {
+      "description": "on org.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onMember": {
+      "description": "on member.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onGlobalSearch": {
+      "description": "on global search.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onSearchHit": {
+      "description": "on search hit.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onChanged": {
+      "description": "on changed."
+    },
+    "onApi": {
+      "description": "on api.",
+      "payload": {
+        "ok": {
+          "type": "boolean | undefined",
+          "description": "The ok."
+        },
+        "status": {
+          "type": "number | undefined",
+          "description": "The status."
+        },
+        "data": {
+          "type": "unknown",
+          "description": "The data."
+        },
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        },
+        "context": {
+          "type": "{ kind: string; } | undefined",
+          "description": "The context."
+        }
+      }
+    },
+    "onPicked": {
+      "description": "on picked.",
+      "payload": {
+        "cancelled": {
+          "type": "boolean | undefined",
+          "description": "The cancelled."
+        },
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        },
+        "data": {
+          "type": "string | undefined",
+          "description": "The data."
+        },
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        }
+      }
+    },
+    "onZipUnpacked": {
+      "description": "on zip unpacked.",
+      "payload": {
+        "files": {
+          "type": "unknown",
+          "description": "The files."
+        },
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        }
+      }
+    },
+    "onOoxmlRead": {
+      "description": "on ooxml read.",
+      "payload": {
+        "package": {
+          "type": "unknown",
+          "description": "The package."
+        },
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        }
+      }
+    },
+    "onDocxDecoded": {
+      "description": "on docx decoded.",
+      "payload": {
+        "tree": {
+          "type": "unknown",
+          "description": "The tree."
+        },
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        }
+      }
+    },
+    "onApprovalComment": {
+      "description": "on approval comment.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        },
+        "context": {
+          "type": "{ action: string; } | undefined",
+          "description": "The context."
+        }
+      }
+    }
+  },
+  "lifecycle": [
+    "start"
+  ],
+  "tags": [
+    "wok",
+    "ui"
+  ]
+}
