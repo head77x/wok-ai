@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { HttpMemory } from "vibe-prefab/components/http-memory/index.js";
+import { UiMemory } from "vibe-prefab/components/ui-memory/index.js";
+import type { ComponentClass, Payload } from "vibe-prefab/framework/component.js";
+import { use } from "vibe-prefab/framework/program.js";
+import { Probe, type Received } from "vibe-prefab/framework/testing.js";
+import { interfaces } from "vibe-prefab/interfaces/index.js";
+import { checkComponent, type ComponentManifest } from "vibe-prefab/schema.js";
+import { WokShell } from "../components/wok-shell/index.js";
+import wokShellManifest from "../components/wok-shell/component.json" with { type: "json" };
+import { DatabaseMemory } from "vibe-prefab/components/database-memory/index.js";
+import { StorageMemory } from "vibe-prefab/components/storage-memory/index.js";
+import { AuthSession } from "vibe-prefab/components/auth-session/index.js";
+import { TextSearch } from "vibe-prefab/components/text-search/index.js";
+import { WokApi } from "../components/wok-api/index.js";
+import { TABLES } from "../server-things.js";
+import { createWokUiProgram } from "../things.js";
+
+const UI = { thing: "ui", component: "ui" };
+
+test("wok-shell matches its manifest", () => {
+  assert.deepEqual(checkComponent(WokShell as ComponentClass, wokShellManifest as ComponentManifest, interfaces), []);
+});
+
+test("login opens the Korean workspace and messenger shows seed channels", async () => {
+  const errors: unknown[] = [];
+  const answers: Received[] = [];
+  const program = createWokUiProgram({
+    ui: use("ui", UiMemory, { width: 1280, height: 800 }),
+    http: use("http", HttpMemory, { onRequest: { thing: "api", component: "wok-api", action: "onRequest" } }),
+    apiBase: "http://wok.local/api/",
+    program: { onError: (error) => errors.push(error) },
+  });
+  program.addThing({ id: "store", components: [use("database", DatabaseMemory, { tables: TABLES })] });
+  program.addThing({ id: "files", components: [use("storage", StorageMemory)] });
+  program.addThing({
+    id: "auth",
+    components: [use("auth-session", AuthSession, { secret: "wok-ai-dev-secret-change-me", issuer: "wok-ai", audience: "wok-ai-web" })],
+  });
+  program.addThing({ id: "search-server", components: [use("text-search", TextSearch)] });
+  program.addThing({
+    id: "api",
+    components: [use("wok-api", WokApi, { server: { thing: "net", component: "http" }, table: "main" })],
+  });
+  program.addThing({ id: "answers", components: [{ key: "probe", type: Probe, props: { received: answers } }] });
+  program.tick(0.016);
+  await program.whenIdle();
+
+  let n = 0;
+  const ask = async (action: string, payload: Payload) => {
+    const name = `a${n++}`;
+    program.send(UI, action, { ...payload, reply: { to: { thing: "answers", component: "probe" }, action: name } });
+    await program.whenIdle();
+    return answers.find((item) => item.action === name)?.payload as { element?: { text?: string; layout?: { visible?: boolean }; nodes?: unknown } };
+  };
+
+  const loginVisible = await ask("inspect", { id: "login" });
+  assert.equal(loginVisible.element?.layout?.visible, true);
+
+  program.send(UI, "dispatch", { id: "login-go", event: "click" });
+  await program.whenIdle();
+  await program.whenIdle();
+
+  const workspace = await ask("inspect", { id: "workspace" });
+  assert.equal(workspace.element?.layout?.visible, true);
+  const title = await ask("inspect", { id: "msg-title" });
+  assert.match(title.element?.text ?? "", /일반|메신저/);
+  const side = await ask("inspect", { id: "side-list" });
+  const sideText = JSON.stringify(side.element ?? {});
+  assert.match(sideText, /일반/);
+
+  program.send({ thing: "shell", component: "wok-shell" }, "onNav", { name: "docs" });
+  await program.whenIdle();
+  const docsTitle = await ask("inspect", { id: "side-title" });
+  assert.equal(docsTitle.element?.text, "문서");
+
+  program.send({ thing: "shell", component: "wok-shell" }, "onMenu", { name: "search" });
+  await program.whenIdle();
+  program.send({ thing: "shell", component: "wok-shell" }, "onGlobalSearch", { text: "타운홀" });
+  await program.whenIdle();
+  const hits = await ask("inspect", { id: "search-list" });
+  assert.match(JSON.stringify(hits.element ?? {}), /타운홀|메시지|일정|공지/);
+
+  program.send({ thing: "shell", component: "wok-shell" }, "onNav", { name: "tasks" });
+  await program.whenIdle();
+  program.send({ thing: "shell", component: "wok-shell" }, "onNav", { name: "calendar" });
+  await program.whenIdle();
+  program.send({ thing: "shell", component: "wok-shell" }, "onNav", { name: "approval" });
+  await program.whenIdle();
+  program.send({ thing: "shell", component: "wok-shell" }, "onNav", { name: "contacts" });
+  await program.whenIdle();
+  program.send({ thing: "shell", component: "wok-shell" }, "onNav", { name: "base" });
+  await program.whenIdle();
+  program.send({ thing: "shell", component: "wok-shell" }, "onNav", { name: "drive" });
+  await program.whenIdle();
+  program.send({ thing: "shell", component: "wok-shell" }, "onNav", { name: "mail" });
+  await program.whenIdle();
+
+  assert.deepEqual(errors, []);
+});
