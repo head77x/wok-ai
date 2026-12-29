@@ -8,6 +8,7 @@ import {
   bearer,
   newId,
   nowIso,
+  gsiSearch,
   parseBody,
   pk,
   sk,
@@ -326,13 +327,18 @@ export class WokApi extends Component {
     if (tableRecords && method === "POST") return this.#createRecord(job, tableRecords[1] as string);
     const recordOne = path.match(/^\/api\/records\/([^/]+)$/);
     if (recordOne && method === "PATCH") return this.#patchRecord(job, recordOne[1] as string);
-    if (method === "GET" && path === "/api/events") return this.#listKind(job, "EVENT#", "events");
+    if (method === "GET" && path === "/api/events") return this.#listEvents(job);
     if (method === "POST" && path === "/api/events") return this.#createEvent(job);
     const eventOne = path.match(/^\/api\/events\/([^/]+)$/);
+    if (eventOne && method === "GET") return this.#getEvent(job, eventOne[1] as string);
     if (eventOne && method === "PATCH") return this.#patchEvent(job, eventOne[1] as string);
-    if (eventOne && method === "DELETE") return this.#deletePrefixed(job, "EVENT#", eventOne[1] as string);
+    if (eventOne && method === "DELETE") return this.#deleteEvent(job, eventOne[1] as string);
     const rsvp = path.match(/^\/api\/events\/([^/]+)\/rsvp$/);
     if (rsvp && method === "POST") return this.#rsvp(job, rsvp[1] as string);
+    if (method === "GET" && path === "/api/calendars") return this.#listKind(job, "CAL#", "calendars");
+    if (method === "POST" && path === "/api/calendars") return this.#createCalendar(job);
+    const calendarOne = path.match(/^\/api\/calendars\/([^/]+)$/);
+    if (calendarOne && method === "PATCH") return this.#patchCalendar(job, calendarOne[1] as string);
     if (method === "GET" && path === "/api/tasks") return this.#listKind(job, "TASK#", "tasks");
     if (method === "POST" && path === "/api/tasks") return this.#createTask(job);
     const taskOne = path.match(/^\/api\/tasks\/([^/]+)$/);
@@ -375,7 +381,7 @@ export class WokApi extends Component {
       return;
     }
     if (step === "scan-search") {
-      const items = asItems(payload.items).filter((item) => asString(item.searchTitle) || asString(item.searchBody));
+      const items = asItems(payload.items).filter((item) => asString(item.searchTitle) || asString(item.searchBody)).filter((item) => item.kind !== "event" || canSeeEvent(item, job.session?.userId ?? ""));
       this.send(this.search, "search", {
         items: items.map((item) => ({
           ...item,
@@ -400,7 +406,8 @@ export class WokApi extends Component {
         docs: items.filter((item) => item.kind === "doc"),
         spaces: items.filter((item) => item.kind === "wiki"),
         bases: items.filter((item) => item.kind === "base"),
-        events: items.filter((item) => item.kind === "event"),
+        events: items.filter((item) => item.kind === "event" && canSeeEvent(item, job.session?.userId ?? "")),
+        calendars: items.filter((item) => item.kind === "calendar"),
         tasks: items.filter((item) => item.kind === "task"),
         drive: items.filter((item) => item.kind === "drive"),
         approvals: items.filter((item) => item.kind === "approval"),
@@ -444,15 +451,80 @@ export class WokApi extends Component {
       this.#put(job, version, { version });
       return;
     }
+    if (step === "event-list") {
+      const userId = job.session?.userId ?? "";
+      this.#ok(job, { events: asItems(payload.items).filter((item) => canSeeEvent(item, userId)).map(stripPrivate) });
+      return;
+    }
+    if (step === "event-get") {
+      if (!payload.item) {
+        this.#fail(job, 404, "일정을 찾지 못했습니다.");
+        return;
+      }
+      const event = payload.item as DatabaseItem;
+      if (!canSeeEvent(event, job.session?.userId ?? "")) {
+        this.#fail(job, 403, "이 일정을 볼 권한이 없습니다.");
+        return;
+      }
+      this.#ok(job, { event: stripPrivate(event) });
+      return;
+    }
+    if (step === "event-patch-load") {
+      if (!payload.item) {
+        this.#fail(job, 404, "일정을 찾지 못했습니다.");
+        return;
+      }
+      const current = payload.item as DatabaseItem;
+      if (!canEditEvent(current, job.session?.userId ?? "")) {
+        this.#fail(job, 403, "이 일정을 수정할 권한이 없습니다.");
+        return;
+      }
+      const next = mergeEvent(current, asRecord(job.data.patch), job.session?.userId ?? "");
+      this.#put(job, next, { event: next });
+      return;
+    }
+    if (step === "event-delete-load") {
+      if (!payload.item) {
+        this.#fail(job, 404, "일정을 찾지 못했습니다.");
+        return;
+      }
+      const current = payload.item as DatabaseItem;
+      if (!canEditEvent(current, job.session?.userId ?? "")) {
+        this.#fail(job, 403, "이 일정을 삭제할 권한이 없습니다.");
+        return;
+      }
+      job.data.result = { ok: true };
+      this.send(this.database, "delete", {
+        table: this.table,
+        key: { PK: pk.tenant(this.tenant), SK: sk.event(asString(current.id)) },
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "put-ok" }),
+      });
+      return;
+    }
     if (step === "rsvp-load") {
       if (!payload.item) {
         this.#fail(job, 404, "일정을 찾지 못했습니다.");
         return;
       }
       const event = payload.item as DatabaseItem;
-      const rsvp = { ...asRecord(event.rsvp), [job.session?.userId ?? ""]: asString(job.data.rsvp, "yes") };
+      if (!canSeeEvent(event, job.session?.userId ?? "")) {
+        this.#fail(job, 403, "이 일정에 응답할 권한이 없습니다.");
+        return;
+      }
+      const rsvp = { ...asRecord(event.rsvp), [job.session?.userId ?? ""]: normalizeRsvp(asString(job.data.rsvp, "accepted")) };
       event.rsvp = rsvp as DatabaseItem;
       this.#put(job, event, { event });
+      return;
+    }
+    if (step === "calendar-patch-load") {
+      if (!payload.item) {
+        this.#fail(job, 404, "캘린더를 찾지 못했습니다.");
+        return;
+      }
+      const next = { ...(payload.item as DatabaseItem), ...asRecord(job.data.patch) } as DatabaseItem;
+      next.searchTitle = asString(next.name, asString(next.id));
+      next.searchBody = asString(next.name);
+      this.#put(job, next, { calendar: next });
       return;
     }
     if (step === "upload-stored") {
@@ -998,37 +1070,88 @@ export class WokApi extends Component {
     });
   }
 
+  #listEvents(job: Job): void {
+    this.send(this.database, "query", {
+      table: this.table,
+      partition: pk.tenant(this.tenant),
+      sort: "EVENT#",
+      sortOp: "begins_with",
+      reply: this.replyTo("onJob", { jobId: job.req.id, step: "event-list" }),
+    });
+  }
+
+  #getEvent(job: Job, eventId: string): void {
+    this.send(this.database, "get", {
+      table: this.table,
+      key: { PK: pk.tenant(this.tenant), SK: sk.event(eventId) },
+      reply: this.replyTo("onJob", { jobId: job.req.id, step: "event-get" }),
+    });
+  }
+
   #createEvent(job: Job): void {
     const body = parseBody(job.req.body);
     const id = newId("ev");
-    const event: DatabaseItem = {
+    const event = mergeEvent({
       PK: pk.tenant(this.tenant),
       SK: sk.event(id),
       kind: "event",
       id,
-      title: asString(body.title, "새 일정"),
-      start: asString(body.start, nowIso()),
-      end: asString(body.end, nowIso()),
-      allDay: asBoolean(body.allDay),
-      calendar: asString(body.calendar, "personal"),
-      recurrence: asString(body.recurrence),
-      attendees: Array.isArray(body.attendees) ? body.attendees.map(String) : [job.session?.userId ?? ""],
-      rsvp: { [job.session?.userId ?? ""]: "yes" },
       ownerId: job.session?.userId ?? "",
       tenant: this.tenant,
-      searchTitle: asString(body.title, "새 일정"),
-      searchBody: asString(body.title),
-    };
+      rsvp: { [job.session?.userId ?? ""]: "accepted" },
+      ...gsiSearch("event", id),
+    }, body, job.session?.userId ?? "");
     this.#put(job, event, { event });
   }
 
   #patchEvent(job: Job, eventId: string): void {
     job.data.patch = parseBody(job.req.body);
-    job.data.result = { ok: true };
     this.send(this.database, "get", {
       table: this.table,
       key: { PK: pk.tenant(this.tenant), SK: sk.event(eventId) },
-      reply: this.replyTo("onJob", { jobId: job.req.id, step: "load-then-put" }),
+      reply: this.replyTo("onJob", { jobId: job.req.id, step: "event-patch-load" }),
+    });
+  }
+
+  #deleteEvent(job: Job, eventId: string): void {
+    this.send(this.database, "get", {
+      table: this.table,
+      key: { PK: pk.tenant(this.tenant), SK: sk.event(eventId) },
+      reply: this.replyTo("onJob", { jobId: job.req.id, step: "event-delete-load" }),
+    });
+  }
+
+  #createCalendar(job: Job): void {
+    const body = parseBody(job.req.body);
+    const id = asString(body.id, newId("cal"));
+    const calendar: DatabaseItem = {
+      PK: pk.tenant(this.tenant),
+      SK: sk.calendar(id),
+      kind: "calendar",
+      id,
+      name: asString(body.name, "새 캘린더"),
+      color: asString(body.color, "#3370ff"),
+      ownerId: job.session?.userId ?? "",
+      visible: body.visible !== false,
+      tenant: this.tenant,
+      ...gsiSearch("calendar", id),
+      searchTitle: asString(body.name, "새 캘린더"),
+      searchBody: asString(body.name, "새 캘린더"),
+    };
+    this.#put(job, calendar, { calendar });
+  }
+
+  #patchCalendar(job: Job, calendarId: string): void {
+    const body = parseBody(job.req.body);
+    const patch: Record<string, unknown> = {};
+    if (typeof body.name === "string") patch.name = body.name;
+    if (typeof body.color === "string") patch.color = body.color;
+    if (typeof body.visible === "boolean") patch.visible = body.visible;
+    job.data.patch = patch;
+    this.send(this.database, "get", {
+      table: this.table,
+      key: { PK: pk.tenant(this.tenant), SK: sk.calendar(calendarId) },
+      reply: this.replyTo("onJob", { jobId: job.req.id, step: "calendar-patch-load" }),
     });
   }
 
@@ -1043,7 +1166,7 @@ export class WokApi extends Component {
 
   #rsvp(job: Job, eventId: string): void {
     job.data.eventId = eventId;
-    job.data.rsvp = asString(parseBody(job.req.body).status, "yes");
+    job.data.rsvp = asString(parseBody(job.req.body).status, "accepted");
     this.send(this.database, "get", {
       table: this.table,
       key: { PK: pk.tenant(this.tenant), SK: sk.event(eventId) },
@@ -1301,6 +1424,65 @@ function stripPrivate(item: DatabaseItem): DatabaseItem {
     return rest;
   }
   return item;
+}
+
+function attendeesOf(event: DatabaseItem): string[] {
+  return Array.isArray(event.attendees) ? event.attendees.map(String) : [];
+}
+
+function calendarIdOf(event: DatabaseItem): string {
+  return asString(event.calendarId, asString(event.calendar, "personal"));
+}
+
+function canSeeEvent(event: DatabaseItem, userId: string): boolean {
+  const calendarId = calendarIdOf(event);
+  const visibility = asString(event.visibility, "default");
+  if (asString(event.ownerId) === userId) return true;
+  if (attendeesOf(event).includes(userId)) return true;
+  if (calendarId === "personal" || visibility === "private") return false;
+  return true;
+}
+
+function canEditEvent(event: DatabaseItem, userId: string): boolean {
+  return asString(event.ownerId) === userId;
+}
+
+function normalizeRsvp(status: string): string {
+  if (status === "yes" || status === "accepted" || status === "수락") return "accepted";
+  if (status === "maybe" || status === "tentative" || status === "미정") return "tentative";
+  if (status === "no" || status === "declined" || status === "거절") return "declined";
+  return status || "accepted";
+}
+
+function mergeEvent(current: DatabaseItem, body: Record<string, unknown>, userId: string): DatabaseItem {
+  const title = asString(body.title, asString(current.title, "새 일정"));
+  const calendarId = asString(body.calendarId, asString(body.calendar, calendarIdOf(current)));
+  const attendees = Array.isArray(body.attendees) ? body.attendees.map(String) : attendeesOf(current).length ? attendeesOf(current) : [userId];
+  const location = asString(body.location, asString(current.location));
+  const description = asString(body.description, asString(current.description));
+  const next: DatabaseItem = {
+    ...current,
+    title,
+    start: asString(body.start, asString(current.start, nowIso())),
+    end: asString(body.end, asString(current.end, nowIso())),
+    allDay: typeof body.allDay === "boolean" ? body.allDay : asBoolean(current.allDay),
+    calendar: calendarId,
+    calendarId,
+    color: asString(body.color, asString(current.color)),
+    recurrence: (body.recurrence !== undefined ? body.recurrence : (current.recurrence ?? "")) as DatabaseItem["recurrence"],
+    recurrenceUntil: asString(body.recurrenceUntil, asString(current.recurrenceUntil)),
+    reminder: typeof body.reminder === "number" ? body.reminder : asNumber(current.reminder, 10),
+    location,
+    videoLink: asString(body.videoLink, asString(current.videoLink)),
+    attendees,
+    busy: asString(body.busy, asString(current.busy, "busy")),
+    visibility: asString(body.visibility, asString(current.visibility, "default")),
+    description,
+    searchTitle: title,
+    searchBody: `${title} ${location} ${description}`,
+    ...gsiSearch("event", asString(current.id)),
+  };
+  return next;
 }
 
 function emptyDoc(title: string): DatabaseItem {

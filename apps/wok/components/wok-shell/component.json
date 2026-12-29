@@ -83,6 +83,14 @@
         "component": "rich-text-editor"
       }
     },
+    "calendar": {
+      "type": "Address",
+      "description": "The calendar.",
+      "default": {
+        "thing": "calendar",
+        "component": "wok-calendar"
+      }
+    },
     "token": {
       "type": "string",
       "description": "The token.",
@@ -115,6 +123,10 @@
         "width": {
           "type": "number | undefined",
           "description": "The width."
+        },
+        "height": {
+          "type": "number | undefined",
+          "description": "The height."
         }
       }
     },
@@ -474,61 +486,6 @@
           "description": "The context."
         }
       }
-    },
-    "onCalAction": {
-      "description": "on cal action.",
-      "payload": {
-        "name": {
-          "type": "string | undefined",
-          "description": "The name."
-        }
-      }
-    },
-    "onCalDate": {
-      "description": "on cal date.",
-      "payload": {
-        "date": {
-          "type": "string | undefined",
-          "description": "The date."
-        }
-      }
-    },
-    "onCalSlot": {
-      "description": "on cal slot.",
-      "payload": {
-        "start": {
-          "type": "string | undefined",
-          "description": "The start."
-        },
-        "end": {
-          "type": "string | undefined",
-          "description": "The end."
-        }
-      }
-    },
-    "onCalEvent": {
-      "description": "on cal event.",
-      "payload": {
-        "id": {
-          "type": "string | undefined",
-          "description": "The id."
-        }
-      }
-    },
-    "onSaveEvent": {
-      "description": "on save event."
-    },
-    "onEventTitle": {
-      "description": "on event title.",
-      "payload": {
-        "text": {
-          "type": "string | undefined",
-          "description": "The text."
-        }
-      }
-    },
-    "onRsvp": {
-      "description": "on rsvp."
     },
     "onTaskTab": {
       "description": "on task tab.",

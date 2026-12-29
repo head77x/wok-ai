@@ -182,15 +182,86 @@ export function seedItems(passwordHashes: Record<string, string>): DatabaseItem[
     }));
   }
 
+  const calendars = [
+    { id: "personal", name: "내 캘린더", color: "#3370ff", ownerId: "u-jimin", visible: true },
+    { id: "team", name: "팀 일정", color: "#0ea5e9", ownerId: "u-jimin", visible: true },
+    { id: "product", name: "제품·출시", color: "#10b981", ownerId: "u-seojun", visible: true },
+    { id: "company", name: "회사 행사/공휴일", color: "#f59e0b", ownerId: "u-minho", visible: true },
+  ];
+  for (const calendar of calendars) {
+    items.push(item({
+      PK: T, SK: sk.calendar(calendar.id), kind: "calendar", ...calendar,
+      ...gsiSearch("calendar", calendar.id), searchTitle: calendar.name, searchBody: calendar.name,
+    }));
+  }
+
   const events = [
-    { id: "ev-townhall", title: "연말 타운홀", start: "2026-12-26T07:00:00.000Z", end: "2026-12-26T08:00:00.000Z", allDay: false, calendar: "team", recurrence: "", attendees: SEED_USERS.map((u) => u.id), rsvp: { "u-jimin": "yes", "u-seojun": "yes" } as Record<string, string> },
-    { id: "ev-sync", title: "제품 싱크", start: "2026-12-29T01:00:00.000Z", end: "2026-12-29T01:30:00.000Z", allDay: false, calendar: "team", recurrence: "weekly", attendees: ["u-jimin", "u-seojun", "u-haneul"], rsvp: { "u-jimin": "yes" } as Record<string, string> },
-    { id: "ev-focus", title: "집중 업무", start: "2026-12-29T00:00:00.000Z", end: "2026-12-29T00:00:00.000Z", allDay: true, calendar: "personal", recurrence: "", attendees: ["u-jimin"], rsvp: { "u-jimin": "yes" } as Record<string, string> },
+    {
+      id: "ev-townhall", title: "연말 타운홀", start: "2026-12-26T16:00:00+09:00", end: "2026-12-26T17:00:00+09:00",
+      allDay: false, calendar: "company", calendarId: "company", color: "#f59e0b", recurrence: "",
+      location: "한빛테크 라운지", videoLink: "https://meet.wok.ai/townhall", reminder: 30,
+      description: "2026년을 돌아보고 2027년 계획을 공유합니다. 라운지와 온라인으로 함께합니다.",
+      attendees: SEED_USERS.map((u) => u.id), rsvp: { "u-jimin": "accepted", "u-seojun": "accepted", "u-haneul": "tentative" } as Record<string, string>,
+      ownerId: "u-minho", busy: "busy", visibility: "public",
+    },
+    {
+      id: "ev-standup", title: "엔지니어링 스탠드업", start: "2026-12-29T09:30:00+09:00", end: "2026-12-29T09:45:00+09:00",
+      allDay: false, calendar: "team", calendarId: "team", color: "#0ea5e9", recurrence: "weekdays",
+      location: "온라인", videoLink: "https://meet.wok.ai/eng-standup", reminder: 10,
+      description: "어제 한 일, 오늘 할 일, 막힌 점을 짧게 공유합니다.",
+      attendees: ["u-jimin", "u-yujin", "u-seojun"], rsvp: { "u-jimin": "accepted", "u-yujin": "accepted" } as Record<string, string>,
+      ownerId: "u-yujin", busy: "busy", visibility: "default",
+    },
+    {
+      id: "ev-sync", title: "제품 싱크", start: "2026-12-29T10:00:00+09:00", end: "2026-12-29T10:30:00+09:00",
+      allDay: false, calendar: "team", calendarId: "team", color: "#0ea5e9", recurrence: "weekly",
+      location: "제품 회의실 A", videoLink: "https://meet.wok.ai/product-sync", reminder: 10,
+      description: "로드맵, 스펙, 출시 일정을 맞춥니다.",
+      attendees: ["u-jimin", "u-seojun", "u-haneul"], rsvp: { "u-jimin": "accepted", "u-seojun": "accepted" } as Record<string, string>,
+      ownerId: "u-jimin", busy: "busy", visibility: "default",
+    },
+    {
+      id: "ev-design", title: "디자인 리뷰", start: "2026-12-29T10:00:00+09:00", end: "2026-12-29T11:00:00+09:00",
+      allDay: false, calendar: "product", calendarId: "product", color: "#10b981", recurrence: "",
+      location: "디자인 스튜디오", videoLink: "https://meet.wok.ai/design-review", reminder: 10,
+      description: "캘린더 모바일 레이아웃과 일정 카드 시안을 검토합니다.",
+      attendees: ["u-jimin", "u-haneul", "u-seojun"], rsvp: { "u-haneul": "accepted", "u-jimin": "tentative" } as Record<string, string>,
+      ownerId: "u-haneul", busy: "busy", visibility: "default",
+    },
+    {
+      id: "ev-focus", title: "집중 업무", start: "2026-12-29", end: "2026-12-30",
+      allDay: true, calendar: "personal", calendarId: "personal", color: "#3370ff", recurrence: "",
+      location: "", videoLink: "", reminder: 0, description: "방해 금지. 캘린더 패리티 작업을 마무리합니다.",
+      attendees: ["u-jimin"], rsvp: { "u-jimin": "accepted" } as Record<string, string>,
+      ownerId: "u-jimin", busy: "busy", visibility: "private",
+    },
+    {
+      id: "ev-seojun-private", title: "서준 개인 면담 준비", start: "2026-12-30T14:00:00+09:00", end: "2026-12-30T15:00:00+09:00",
+      allDay: false, calendar: "personal", calendarId: "personal", color: "#3370ff", recurrence: "",
+      location: "", videoLink: "", reminder: 10, description: "개인 일정",
+      attendees: ["u-seojun"], rsvp: { "u-seojun": "accepted" } as Record<string, string>,
+      ownerId: "u-seojun", busy: "busy", visibility: "private",
+    },
+    {
+      id: "ev-sales", title: "세종클라우드 제안 미팅", start: "2026-12-30T11:00:00+09:00", end: "2026-12-30T12:00:00+09:00",
+      allDay: false, calendar: "team", calendarId: "team", color: "#0ea5e9", recurrence: "",
+      location: "고객사 회의실", videoLink: "https://meet.wok.ai/sejong", reminder: 30,
+      description: "제안서 일정과 도입 범위를 확인합니다.",
+      attendees: ["u-jimin", "u-soyeon"], rsvp: { "u-soyeon": "accepted", "u-jimin": "accepted" } as Record<string, string>,
+      ownerId: "u-soyeon", busy: "busy", visibility: "default",
+    },
+    {
+      id: "ev-nye", title: "신정 휴무", start: "2027-01-01", end: "2027-01-02",
+      allDay: true, calendar: "company", calendarId: "company", color: "#f59e0b", recurrence: "yearly",
+      location: "", videoLink: "", reminder: 1440, description: "회사 휴무일입니다.",
+      attendees: SEED_USERS.map((u) => u.id), rsvp: {} as Record<string, string>,
+      ownerId: "u-minho", busy: "free", visibility: "public",
+    },
   ];
   for (const event of events) {
     items.push(item({
-      PK: T, SK: sk.event(event.id), kind: "event", ...event, ownerId: "u-jimin",
-      ...gsiSearch("event", event.id), searchTitle: event.title, searchBody: event.title,
+      PK: T, SK: sk.event(event.id), kind: "event", ...event,
+      ...gsiSearch("event", event.id), searchTitle: event.title, searchBody: `${event.title} ${event.location} ${event.description}`,
     }));
   }
 

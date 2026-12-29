@@ -1,0 +1,471 @@
+{
+  "name": "wok-calendar",
+  "class": "WokCalendar",
+  "version": "0.1.0",
+  "language": "typescript",
+  "description": "Wok.AI calendar module: Google Calendar-style views, Korean toolbar, event editor, and detail sheet.",
+  "platform": "any",
+  "properties": {
+    "api": {
+      "type": "Address",
+      "description": "The api.",
+      "default": {
+        "thing": "net",
+        "component": "api"
+      }
+    },
+    "toast": {
+      "type": "Address",
+      "description": "The toast.",
+      "default": {
+        "thing": "toast",
+        "component": "toast"
+      }
+    },
+    "dialog": {
+      "type": "Address",
+      "description": "The dialog.",
+      "default": {
+        "thing": "dialog",
+        "component": "message-dialog"
+      }
+    },
+    "download": {
+      "type": "Address",
+      "description": "The download.",
+      "default": {
+        "thing": "download",
+        "component": "file-download"
+      }
+    },
+    "compact": {
+      "type": "boolean",
+      "description": "The compact.",
+      "default": false
+    },
+    "viewportWidth": {
+      "type": "number",
+      "description": "The viewport width.",
+      "default": 1280
+    },
+    "viewportHeight": {
+      "type": "number",
+      "description": "The viewport height.",
+      "default": 800
+    }
+  },
+  "actions": {
+    "setSession": {
+      "description": "set session.",
+      "payload": {
+        "userId": {
+          "type": "string | undefined",
+          "description": "The user id."
+        },
+        "members": {
+          "type": "CalendarMember[] | undefined",
+          "description": "The members."
+        }
+      }
+    },
+    "setEvents": {
+      "description": "set events.",
+      "payload": {
+        "events": {
+          "type": "CalendarEvent[] | undefined",
+          "description": "The events."
+        }
+      }
+    },
+    "setCalendars": {
+      "description": "set calendars.",
+      "payload": {
+        "calendars": {
+          "type": "CalendarDef[] | undefined",
+          "description": "The calendars."
+        }
+      }
+    },
+    "setCompact": {
+      "description": "set compact.",
+      "payload": {
+        "compact": {
+          "type": "boolean | undefined",
+          "description": "The compact."
+        },
+        "width": {
+          "type": "number | undefined",
+          "description": "The width."
+        },
+        "height": {
+          "type": "number | undefined",
+          "description": "The height."
+        }
+      }
+    },
+    "open": {
+      "description": "open."
+    },
+    "onNewEvent": {
+      "description": "on new event."
+    },
+    "onOpenSettings": {
+      "description": "on open settings."
+    },
+    "onExport": {
+      "description": "on export."
+    },
+    "onAddCalendar": {
+      "description": "on add calendar."
+    },
+    "onDetailAction": {
+      "description": "on detail action.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "openNew": {
+      "description": "open new.",
+      "payload": {
+        "start": {
+          "type": "string | undefined",
+          "description": "The start."
+        },
+        "end": {
+          "type": "string | undefined",
+          "description": "The end."
+        },
+        "allDay": {
+          "type": "boolean | undefined",
+          "description": "The all day."
+        }
+      }
+    },
+    "onCalAction": {
+      "description": "on cal action.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "onCalDate": {
+      "description": "on cal date.",
+      "payload": {
+        "date": {
+          "type": "string | undefined",
+          "description": "The date."
+        }
+      }
+    },
+    "onCalNavigate": {
+      "description": "on cal navigate.",
+      "payload": {
+        "date": {
+          "type": "string | undefined",
+          "description": "The date."
+        },
+        "view": {
+          "type": "string | undefined",
+          "description": "The view."
+        }
+      }
+    },
+    "onCalSlot": {
+      "description": "on cal slot.",
+      "payload": {
+        "start": {
+          "type": "string | undefined",
+          "description": "The start."
+        },
+        "end": {
+          "type": "string | undefined",
+          "description": "The end."
+        },
+        "allDay": {
+          "type": "boolean | undefined",
+          "description": "The all day."
+        }
+      }
+    },
+    "onCalEvent": {
+      "description": "on cal event.",
+      "payload": {
+        "id": {
+          "type": "string | undefined",
+          "description": "The id."
+        }
+      }
+    },
+    "onCalSearch": {
+      "description": "on cal search.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onCalToggle": {
+      "description": "on cal toggle.",
+      "payload": {
+        "index": {
+          "type": "number | undefined",
+          "description": "The index."
+        },
+        "checked": {
+          "type": "boolean | undefined",
+          "description": "The checked."
+        }
+      }
+    },
+    "onAllDay": {
+      "description": "on all day.",
+      "payload": {
+        "checked": {
+          "type": "boolean | undefined",
+          "description": "The checked."
+        }
+      }
+    },
+    "onStartDate": {
+      "description": "on start date.",
+      "payload": {
+        "value": {
+          "type": "string | undefined",
+          "description": "The value."
+        }
+      }
+    },
+    "onEndDate": {
+      "description": "on end date.",
+      "payload": {
+        "value": {
+          "type": "string | undefined",
+          "description": "The value."
+        }
+      }
+    },
+    "onStartAt": {
+      "description": "on start at.",
+      "payload": {
+        "value": {
+          "type": "string | undefined",
+          "description": "The value."
+        }
+      }
+    },
+    "onEndAt": {
+      "description": "on end at.",
+      "payload": {
+        "value": {
+          "type": "string | undefined",
+          "description": "The value."
+        }
+      }
+    },
+    "onUntil": {
+      "description": "on until.",
+      "payload": {
+        "value": {
+          "type": "string | undefined",
+          "description": "The value."
+        }
+      }
+    },
+    "onCalendarPick": {
+      "description": "on calendar pick.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onColorPick": {
+      "description": "on color pick.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onRecurrencePick": {
+      "description": "on recurrence pick.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onReminderPick": {
+      "description": "on reminder pick.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onBusyPick": {
+      "description": "on busy pick.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onVisibilityPick": {
+      "description": "on visibility pick.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onMakeMeet": {
+      "description": "on make meet."
+    },
+    "onSaveEvent": {
+      "description": "on save event."
+    },
+    "onSaveTitle": {
+      "description": "on save title.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onSaveLocation": {
+      "description": "on save location.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        },
+        "context": {
+          "type": "{ title: string; } | undefined",
+          "description": "The context."
+        }
+      }
+    },
+    "onSaveVideo": {
+      "description": "on save video.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        },
+        "context": {
+          "type": "{ title: string; location: string; } | undefined",
+          "description": "The context."
+        }
+      }
+    },
+    "onSaveDesc": {
+      "description": "on save desc.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        },
+        "context": {
+          "type": "{ title: string; location: string; videoLink: string; } | undefined",
+          "description": "The context."
+        }
+      }
+    },
+    "onSaveAttendees": {
+      "description": "on save attendees.",
+      "payload": {
+        "checked": {
+          "type": "boolean[] | undefined",
+          "description": "The checked."
+        },
+        "context": {
+          "type": "{ title: string; location: string; videoLink: string; description: string; } | undefined",
+          "description": "The context."
+        }
+      }
+    },
+    "onEditEvent": {
+      "description": "on edit event."
+    },
+    "onDuplicate": {
+      "description": "on duplicate."
+    },
+    "onDeleteEvent": {
+      "description": "on delete event."
+    },
+    "onDeleteConfirm": {
+      "description": "on delete confirm.",
+      "payload": {
+        "button": {
+          "type": "string | undefined",
+          "description": "The button."
+        }
+      }
+    },
+    "onRsvp": {
+      "description": "on rsvp.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "onCalendarName": {
+      "description": "on calendar name.",
+      "payload": {
+        "button": {
+          "type": "string | undefined",
+          "description": "The button."
+        },
+        "value": {
+          "type": "string | undefined",
+          "description": "The value."
+        }
+      }
+    },
+    "onApi": {
+      "description": "on api.",
+      "payload": {
+        "ok": {
+          "type": "boolean | undefined",
+          "description": "The ok."
+        },
+        "data": {
+          "type": "unknown",
+          "description": "The data."
+        },
+        "error": {
+          "type": "string | undefined",
+          "description": "The error."
+        },
+        "context": {
+          "type": "{ kind: string; } | undefined",
+          "description": "The context."
+        }
+      }
+    }
+  },
+  "lifecycle": [
+    "start"
+  ],
+  "tags": [
+    "wok",
+    "ui",
+    "calendar"
+  ]
+}
