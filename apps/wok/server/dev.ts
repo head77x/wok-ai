@@ -23,6 +23,7 @@ const program = createWokServerProgram({
 program.tick(0);
 await program.whenIdle();
 console.log(`Wok.AI local server http://${process.env.HOST || "127.0.0.1"}:${process.env.PORT || 8787}`);
-console.log("Demo login: jimin@hanbit.wok / wok1234");
+console.log("Demo workspace: use 데모 워크스페이스 둘러보기 (jimin@hanbit.wok)");
+console.log("Local OTP mail is kept in email-memory; production sends through SES.");
 
 setInterval(() => program.tick(0.25), 250);

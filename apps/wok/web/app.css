@@ -120,60 +120,61 @@ body {
   color: var(--wok-text);
 }
 
-[data-ui-id="login"],
-[data-ui-id="onboard"] {
+[data-ui-id="auth"] {
   background:
     radial-gradient(1200px 480px at 50% -10%, rgba(51, 112, 255, 0.16), transparent 60%),
     linear-gradient(180deg, #eef3ff 0%, var(--wok-bg) 46%);
 }
 
-[data-ui-id="login-card"],
-[data-ui-id="onboard-card"],
-[data-ui-id="onboard-step1"],
-[data-ui-id="onboard-step2"] {
+[data-ui-id="auth-card"],
+[data-ui-id="auth-step1"],
+[data-ui-id="auth-step2"],
+[data-ui-id="auth-step3"] {
   background: var(--wok-surface);
   border: 1px solid var(--wok-border);
   border-radius: 16px;
   box-shadow: var(--wok-shadow-lg);
 }
 
-[data-ui-id="onboard-step1"],
-[data-ui-id="onboard-step2"] {
+[data-ui-id="auth-step1"],
+[data-ui-id="auth-step2"],
+[data-ui-id="auth-step3"] {
   box-shadow: none;
   border: 0;
   overflow: auto;
 }
 
-[data-ui-id="onboard-brand"] {
+[data-ui-id="auth-brand"],
+[data-ui-id="auth-otp-brand"] {
   font-size: 22px;
   font-weight: 750;
   letter-spacing: -0.04em;
   color: var(--wok-accent);
 }
 
-[data-ui-id="onboard-title"],
-[data-ui-id="onboard-step2-title"] {
+[data-ui-id="auth-title"],
+[data-ui-id="auth-otp-title"],
+[data-ui-id="auth-setup-title"] {
   font-size: 22px;
   font-weight: 750;
   letter-spacing: -0.03em;
   color: var(--wok-text);
 }
 
-[data-ui-id="onboard-sub"],
-[data-ui-id="onboard-usage-biz-desc"],
-[data-ui-id="onboard-usage-personal-desc"] {
+[data-ui-id="auth-sub"],
+[data-ui-id="auth-otp-sub"] {
   color: var(--wok-muted);
 }
 
-[data-ui-id="onboard-price"],
-[data-ui-id="onboard-price2"] {
+[data-ui-id="auth-price"],
+[data-ui-id="auth-price2"] {
   background: var(--wok-surface-muted);
   border: 1px solid var(--wok-border);
   border-radius: 12px;
-  padding: 14px 14px;
+  padding: 16px 16px;
   color: var(--wok-text);
   font-size: 13px;
-  line-height: 1.55;
+  line-height: 1.6;
   height: auto !important;
   min-height: 0;
   align-items: flex-start;
@@ -182,13 +183,18 @@ body {
   box-sizing: border-box;
 }
 
-[data-ui-id="onboard-price"] {
-  min-height: 148px;
+[data-ui-id="auth-price"] {
+  min-height: 132px;
+}
+
+[data-ui-id="auth-otp-error"] {
+  color: #d83931;
+  font-size: 13px;
 }
 
 [data-ui-id="onboard-choice"] button {
   width: 100%;
-  min-height: 80px;
+  min-height: 64px;
   justify-content: flex-start;
   gap: 12px;
   padding: 14px 16px;
@@ -207,45 +213,15 @@ body {
   background: var(--wok-accent-soft);
 }
 
-[data-ui-id="onboard-start"]:disabled,
-[data-ui-id="onboard-start"][disabled] {
-  background: #c9cdd4 !important;
-  color: #fff !important;
-  opacity: 1;
-  box-shadow: none;
-}
-
-[data-ui-id="onboard-profile-label"],
-[data-ui-id="onboard-org-label"] {
-  font-weight: 700;
-  font-size: 15px;
+[data-ui-id="auth-resend"]:disabled,
+[data-ui-id="auth-resend"][disabled] {
+  opacity: 0.7;
 }
 
 [data-ui-id="side-workspace"] {
   color: var(--wok-muted);
   font-size: 12px;
   font-weight: 600;
-}
-
-[data-ui-id="onboard-marketing"] {
-  font-size: 12px;
-  color: var(--wok-muted);
-}
-
-[data-ui-id="login-brand"] {
-  font-size: 28px;
-  font-weight: 750;
-  letter-spacing: -0.04em;
-  color: var(--wok-accent);
-}
-
-[data-ui-id="login-sub"],
-[data-ui-id="login-hint"] {
-  color: var(--wok-muted);
-}
-
-[data-ui-id="login-hint"] {
-  font-size: 12px;
 }
 
 [data-ui-id="menu"] {
@@ -408,44 +384,28 @@ html[data-vp-breakpoint="sm"] .pc-toast {
   bottom: 76px !important;
 }
 
-html[data-vp-breakpoint="sm"] [data-ui-id="login-card"] {
-  width: min(420px, calc(100vw - 32px)) !important;
-  left: 16px !important;
-  padding: 24px !important;
-}
-
-html[data-vp-breakpoint="sm"] [data-ui-id="login-card"] > [data-ui-id] {
-  width: 100% !important;
-  max-width: 100% !important;
-  left: 0 !important;
-}
-
-html[data-vp-breakpoint="sm"] [data-ui-id="onboard-card"] {
+html[data-vp-breakpoint="sm"] [data-ui-id="auth-card"] {
   width: calc(100vw - 16px) !important;
   height: calc(100dvh - 16px) !important;
   left: 8px !important;
   top: 8px !important;
 }
 
-html[data-vp-breakpoint="sm"] [data-ui-id="onboard-step1"] > [data-ui-id],
-html[data-vp-breakpoint="sm"] [data-ui-id="onboard-step2"] > [data-ui-id],
-[data-ui-id="onboard-step1"] > [data-ui-id],
-[data-ui-id="onboard-step2"] > [data-ui-id] {
+html[data-vp-breakpoint="sm"] [data-ui-id="auth-step1"] > [data-ui-id],
+html[data-vp-breakpoint="sm"] [data-ui-id="auth-step2"] > [data-ui-id],
+html[data-vp-breakpoint="sm"] [data-ui-id="auth-step3"] > [data-ui-id],
+[data-ui-id="auth-step1"] > [data-ui-id],
+[data-ui-id="auth-step2"] > [data-ui-id],
+[data-ui-id="auth-step3"] > [data-ui-id] {
   width: 100% !important;
   max-width: 100% !important;
   left: 0 !important;
 }
 
-[data-ui-id="onboard-name-row"] > [data-ui-id],
-[data-ui-id="onboard-phone-row"] > [data-ui-id] {
-  width: 100% !important;
-  max-width: 100% !important;
-}
-
-html[data-vp-breakpoint="lg"] [data-ui-id="onboard-card"],
-html[data-vp-breakpoint="md"] [data-ui-id="onboard-card"] {
-  width: min(560px, calc(100vw - 48px)) !important;
-  height: min(860px, calc(100dvh - 32px)) !important;
+html[data-vp-breakpoint="lg"] [data-ui-id="auth-card"],
+html[data-vp-breakpoint="md"] [data-ui-id="auth-card"] {
+  width: min(460px, calc(100vw - 48px)) !important;
+  height: min(720px, calc(100dvh - 32px)) !important;
 }
 
 [data-ui-id="mobile-tabs"] .pc-buttons,

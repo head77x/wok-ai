@@ -14,6 +14,8 @@ import wokShellManifest from "../components/wok-shell/component.json" with { typ
 import { DatabaseMemory } from "vibe-prefab/components/database-memory/index.js";
 import { StorageMemory } from "vibe-prefab/components/storage-memory/index.js";
 import { AuthSession } from "vibe-prefab/components/auth-session/index.js";
+import { AuthOtp } from "vibe-prefab/components/auth-otp/index.js";
+import { EmailMemory } from "vibe-prefab/components/email-memory/index.js";
 import { TextSearch } from "vibe-prefab/components/text-search/index.js";
 import { WokApi } from "../components/wok-api/index.js";
 import { TABLES } from "../server-things.js";
@@ -41,13 +43,27 @@ test("login opens the Korean workspace and messenger shows seed channels", async
   program.addThing({ id: "store", components: [use("database", DatabaseMemory, { tables: TABLES })] });
   program.addThing({ id: "files", components: [use("storage", StorageMemory)] });
   program.addThing({
-    id: "auth",
+    id: "session",
     components: [use("auth-session", AuthSession, { secret: "wok-ai-dev-secret-change-me", issuer: "wok-ai", audience: "wok-ai-web" })],
+  });
+  program.addThing({ id: "mail", components: [use("email", EmailMemory, { from: "Wok.AI <noreply@oxcorp.ninja>" })] });
+  program.addThing({
+    id: "otp",
+    components: [use("auth-otp", AuthOtp, {
+      secret: "wok-ai-dev-secret-change-me",
+      table: "main",
+      partitionKey: "PK",
+      sortKey: "SK",
+      keyPrefix: "OTP#",
+      sortValue: "CHALLENGE",
+      database: { thing: "store", component: "database" },
+      email: { thing: "mail", component: "email" },
+    })],
   });
   program.addThing({ id: "search-server", components: [use("text-search", TextSearch)] });
   program.addThing({
     id: "api",
-    components: [use("wok-api", WokApi, { server: { thing: "net", component: "http" }, table: "main" })],
+    components: [use("wok-api", WokApi, { server: { thing: "net", component: "http" }, table: "main", auth: { thing: "session", component: "auth-session" } })],
   });
   program.addThing({ id: "answers", components: [{ key: "probe", type: Probe, props: { received: answers } }] });
   program.tick(0.016);
@@ -61,17 +77,12 @@ test("login opens the Korean workspace and messenger shows seed channels", async
     return answers.find((item) => item.action === name)?.payload as { element?: { text?: string; layout?: { visible?: boolean }; nodes?: unknown } };
   };
 
-  const onboardVisible = await ask("inspect", { id: "onboard" });
-  assert.equal(onboardVisible.element?.layout?.visible, true);
-  const onboardHeading = await ask("inspect", { id: "onboard-title" });
-  assert.match(onboardHeading.element?.text ?? "", /어떻게 사용하시겠습니까/);
+  const authVisible = await ask("inspect", { id: "auth" });
+  assert.equal(authVisible.element?.layout?.visible, true);
+  const authHeading = await ask("inspect", { id: "auth-title" });
+  assert.match(authHeading.element?.text ?? "", /Wok.AI 시작하기/);
 
-  program.send({ thing: "shell", component: "wok-shell" }, "onShowLogin", {});
-  await program.whenIdle();
-  const loginVisible = await ask("inspect", { id: "login" });
-  assert.equal(loginVisible.element?.layout?.visible, true);
-
-  program.send(UI, "dispatch", { id: "login-go", event: "click" });
+  program.send(UI, "dispatch", { id: "auth-demo", event: "click" });
   await program.whenIdle();
   await program.whenIdle();
 

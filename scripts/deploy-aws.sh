@@ -34,5 +34,6 @@ aws s3 cp apps/wok/dist/wok.html "s3://${WEB_BUCKET}/wok.html" --region "$REGION
 echo
 echo "Wok.AI deployed."
 echo "Web: https://${WEB_URL}"
-echo "Demo login: jimin@hanbit.wok / wok1234"
+echo "Demo workspace: 데모 워크스페이스 둘러보기 (jimin@hanbit.wok)"
+echo "OTP mail uses SES from ${SES_FROM_EMAIL:-Wok.AI <noreply@oxcorp.ninja>}"
 echo "Change AUTH_SECRET after the first deploy if you used the generated value."

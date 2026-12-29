@@ -384,7 +384,7 @@ export type StarterWorkspace = {
     name: string;
     title: string;
     phone: string;
-    passwordHash: string;
+    passwordHash?: string;
   };
 };
 
@@ -420,7 +420,7 @@ export function starterItems(workspace: StarterWorkspace): DatabaseItem[] {
     PK: T, SK: sk.user(user.id), kind: "user",
     id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName,
     name: user.name, title: user.title, phone: user.phone, deptId: "d-root",
-    role: "admin", presence: "online", passwordHash: user.passwordHash,
+    role: "admin", presence: "online", passwordHash: user.passwordHash ?? "",
     ...gsiUser(user.id, "PROFILE", user.id),
     ...gsiSearch("user", user.id),
     searchTitle: user.name, searchBody: `${user.title} ${user.email} ${user.phone}`,
