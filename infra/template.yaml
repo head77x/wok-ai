@@ -10,6 +10,19 @@ Parameters:
     Type: String
     NoEcho: true
     Default: change-me-in-production
+  CustomDomainName:
+    Type: String
+    Default: ""
+    Description: Optional custom domain (e.g. work.oxcorp.ninja)
+  AcmCertificateArn:
+    Type: String
+    Default: ""
+    Description: Optional ACM certificate ARN in us-east-1 covering CustomDomainName
+
+Conditions:
+  UseCustomDomain: !And
+    - !Not [!Equals [!Ref CustomDomainName, ""]]
+    - !Not [!Equals [!Ref AcmCertificateArn, ""]]
 
 Globals:
   Function:
@@ -139,6 +152,13 @@ Resources:
     Properties:
       DistributionConfig:
         Enabled: true
+        Aliases: !If [UseCustomDomain, [!Ref CustomDomainName], !Ref "AWS::NoValue"]
+        ViewerCertificate: !If
+          - UseCustomDomain
+          - AcmCertificateArn: !Ref AcmCertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - !Ref "AWS::NoValue"
         DefaultRootObject: index.html
         Origins:
           - Id: web
@@ -166,6 +186,10 @@ Resources:
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
             CachedMethods: [GET, HEAD]
             Compress: true
+            # Never cache API responses (legacy defaults would cache GETs for 24h)
+            MinTTL: 0
+            DefaultTTL: 0
+            MaxTTL: 0
             ForwardedValues:
               QueryString: true
               Headers: [Authorization, Content-Type]
