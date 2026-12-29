@@ -53,6 +53,7 @@ export class WokShell extends Component {
   token = "";
   module: ModuleId = "messenger";
   dark = false;
+  breakpoint: "sm" | "md" | "lg" = "lg";
 
   #user: Member | null = null;
   #members: Member[] = [];
@@ -82,9 +83,27 @@ export class WokShell extends Component {
   #approvalId = "";
   #searchHits: Array<{ kind: string; id: string; title: string }> = [];
   #pendingDocx: "import" | "export" | "" = "";
+  #compact = false;
+  #mobilePane: "list" | "detail" = "detail";
+  #viewportTick = 0;
+  #loggedIn = false;
 
   start(): void {
     this.#showLogin(true);
+    this.#askViewport();
+  }
+
+  update(): void {
+    this.#viewportTick += 1;
+    if (this.#viewportTick % 20 === 0) this.#askViewport();
+  }
+
+  onViewport(payload: { breakpoint?: string; width?: number }): void {
+    const next = payload.breakpoint === "sm" || payload.breakpoint === "md" || payload.breakpoint === "lg" ? payload.breakpoint : (payload.width ?? 1280) < 768 ? "sm" : "lg";
+    if (next === this.breakpoint) return;
+    this.breakpoint = next;
+    this.#compact = next === "sm";
+    if (this.#loggedIn) this.#applyChrome();
   }
 
   onLogin(): void {
@@ -110,6 +129,52 @@ export class WokShell extends Component {
     if (payload.name === "logout") this.#logout();
   }
 
+  onMobileSearch(): void {
+    this.#openSearch();
+  }
+
+  onMobileTheme(): void {
+    this.#toggleTheme();
+  }
+
+  onMobileBack(): void {
+    this.#mobilePane = "list";
+    this.#applyChrome();
+  }
+
+  onMobileList(): void {
+    this.#mobilePane = this.#mobilePane === "list" ? "detail" : "list";
+    this.#applyChrome();
+  }
+
+  onMobileTab(payload: { name?: string }): void {
+    if (payload.name === "more") {
+      this.send({ thing: "more-modal", component: "modal" }, "open", { title: "더보기" });
+      return;
+    }
+    const name = payload.name as ModuleId;
+    if (MODULES.includes(name)) {
+      this.#mobilePane = name === "messenger" || name === "docs" ? "list" : "detail";
+      this.#open(name);
+    }
+  }
+
+  onMorePick(payload: { itemIndex?: number }): void {
+    const captions = ["위키", "베이스", "드라이브", "승인", "조직도", "메일", "회의록", "OKR", "설문", "워크플레이스"];
+    const ids: ModuleId[] = ["wiki", "base", "drive", "approval", "contacts", "mail", "minutes", "okr", "forms", "workplace"];
+    const index = payload.itemIndex ?? captions.indexOf("");
+    const module = ids[index];
+    this.send({ thing: "more-modal", component: "modal" }, "close", {});
+    if (module) {
+      this.#mobilePane = "detail";
+      this.#open(module);
+    }
+  }
+
+  onSendClick(): void {
+    this.onMsgAction({ name: "send" });
+  }
+
   onKey(payload: { key?: string; ctrl?: boolean }): void {
     if ((payload.ctrl && (payload.key === "k" || payload.key === "K")) || payload.key === "Meta+k") this.#openSearch();
   }
@@ -122,10 +187,18 @@ export class WokShell extends Component {
     const index = payload.itemIndex ?? -1;
     if (this.module === "messenger") {
       const channel = this.#channels[index];
-      if (channel) this.#loadChannel(channel.id);
+      if (channel) {
+        this.#loadChannel(channel.id);
+        this.#mobilePane = "detail";
+        this.#applyChrome();
+      }
     } else if (this.module === "docs") {
       const doc = this.#docs[index];
-      if (doc) this.#loadDoc(doc.id);
+      if (doc) {
+        this.#loadDoc(doc.id);
+        this.#mobilePane = "detail";
+        this.#applyChrome();
+      }
     } else if (this.module === "approval") {
       const approval = this.#approvals[index];
       if (approval) this.#showApproval(approval);
@@ -499,7 +572,9 @@ export class WokShell extends Component {
     }
     if (kind === "bootstrap") {
       this.#applyBootstrap(data);
+      this.#loggedIn = true;
       this.#showLogin(false);
+      this.#mobilePane = this.#compact ? "list" : "detail";
       this.#open("messenger");
       this.#toast(`${this.#user?.name ?? ""}님, 환영합니다.`);
       return;
@@ -698,6 +773,8 @@ export class WokShell extends Component {
     const index = MODULES.indexOf(module);
     this.send({ thing: "workspace", component: "panel" }, "setActiveCard", { index });
     this.send({ thing: "side-title", component: "label" }, "setCaption", { caption: SIDE_TITLES[module] });
+    this.send({ thing: "mobile-title", component: "label" }, "setCaption", { caption: SIDE_TITLES[module] });
+    this.#applyChrome();
     const tree = module === "wiki" || module === "drive" || module === "contacts";
     this.send({ thing: "side-list", component: "control" }, "setVisible", { visible: !tree });
     this.send({ thing: "side-tree", component: "control" }, "setVisible", { visible: tree });
@@ -745,20 +822,25 @@ export class WokShell extends Component {
   }
 
   #renderMessages(): void {
+    const visible = this.#visibleMessages();
     this.send({ thing: "msg-list", component: "list-box" }, "setItems", {
-      items: this.#visibleMessages().map((message) => {
+      items: visible.map((message) => {
         const flags = `${message.pinned ? "📌 " : ""}${message.urgent ? "🚨 " : ""}`;
         const reactions = Object.entries(message.reactions ?? {})
           .filter(([, users]) => users.length)
           .map(([emoji, users]) => `${emoji}${users.length}`)
           .join(" ");
-        return `${flags}${this.#nameOf(message.authorId)}: ${message.text}${reactions ? `  ${reactions}` : ""}`;
+        const time = (message.createdAt ?? "").slice(11, 16);
+        return `${flags}${this.#nameOf(message.authorId)}${time ? `  ${time}` : ""}  ${message.text}${reactions ? `  ${reactions}` : ""}`;
       }),
+      icons: visible.map((message) => this.#initials(message.authorId)),
     });
   }
 
   #loadDoc(docId: string): void {
     this.#docId = docId;
+    const title = this.#docs.find((doc) => doc.id === docId)?.title ?? "문서";
+    this.send({ thing: "docs-title", component: "label" }, "setCaption", { caption: title });
     this.#api("GET", `docs/${docId}`, undefined, "doc-loaded");
   }
 
@@ -895,22 +977,58 @@ export class WokShell extends Component {
   }
 
   #showLogin(login: boolean): void {
+    this.#loggedIn = !login;
     this.send({ thing: "login", component: "control" }, "setVisible", { visible: login });
-    for (const id of ["menu", "rail", "sidebar", "split", "workspace", "status"]) {
-      this.send({ thing: id, component: "control" }, "setVisible", { visible: !login });
+    if (login) {
+      for (const id of ["menu", "rail", "sidebar", "split", "workspace", "status", "mobile-header", "mobile-tabs"]) {
+        this.send({ thing: id, component: "control" }, "setVisible", { visible: false });
+      }
+      return;
     }
+    this.#applyChrome();
+  }
+
+  #applyChrome(): void {
+    if (!this.#loggedIn) return;
+    const compact = this.#compact;
+    const listPane = compact && this.#mobilePane === "list" && (this.module === "messenger" || this.module === "docs" || this.module === "wiki" || this.module === "drive" || this.module === "contacts" || this.module === "approval");
+    this.send({ thing: "menu", component: "control" }, "setVisible", { visible: !compact });
+    this.send({ thing: "rail", component: "control" }, "setVisible", { visible: !compact });
+    this.send({ thing: "split", component: "control" }, "setVisible", { visible: !compact });
+    this.send({ thing: "status", component: "control" }, "setVisible", { visible: !compact });
+    this.send({ thing: "mobile-header", component: "control" }, "setVisible", { visible: compact });
+    this.send({ thing: "mobile-tabs", component: "control" }, "setVisible", { visible: compact });
+    this.send({ thing: "mobile-back", component: "control" }, "setVisible", { visible: compact && !listPane && (this.module === "messenger" || this.module === "docs") });
+    this.send({ thing: "mobile-list", component: "control" }, "setVisible", { visible: compact && !listPane });
+    this.send({ thing: "msg-actions", component: "control" }, "setBounds", { height: compact ? 84 : 40 });
+    this.send({ thing: "msg-thread", component: "control" }, "setVisible", { visible: !compact });
+    this.send({ thing: "sidebar", component: "control" }, "setVisible", { visible: !compact || listPane });
+    this.send({ thing: "workspace", component: "control" }, "setVisible", { visible: !compact || !listPane });
+    this.send({ thing: "cal-month", component: "control" }, "setVisible", { visible: !compact });
+    if (compact && listPane) {
+      this.send({ thing: "sidebar", component: "control" }, "setAlign", { align: "client" });
+    } else {
+      this.send({ thing: "sidebar", component: "control" }, "setAlign", { align: "left" });
+      this.send({ thing: "sidebar", component: "control" }, "setBounds", { width: 248 });
+    }
+  }
+
+  #askViewport(): void {
+    this.send({ thing: "ui", component: "ui" }, "getViewport", { reply: this.replyTo("onViewport") });
   }
 
   #logout(): void {
     this.token = "";
     this.#user = null;
+    this.#loggedIn = false;
     this.send(this.api, "setAuth", { auth: { kind: "none" } });
     this.#showLogin(true);
   }
 
   #toggleTheme(): void {
     this.dark = !this.dark;
-    const bg = this.dark ? "#1f2329" : "#f5f6f7";
+    this.send({ thing: "app", component: "control" }, "setClassName", { className: this.dark ? "overflow-hidden wok-dark" : "overflow-hidden" });
+    const bg = this.dark ? "#17181c" : "#f5f6f7";
     const fg = this.dark ? "#f5f6f7" : "#1f2329";
     this.send({ thing: "app", component: "control" }, "setStyle", { style: { background: bg, color: fg } });
     this.#toast(this.dark ? "다크 테마" : "라이트 테마");
@@ -943,6 +1061,11 @@ export class WokShell extends Component {
 
   #nameOf(userId: string): string {
     return this.#members.find((member) => member.id === userId)?.name ?? userId;
+  }
+
+  #initials(userId: string): string {
+    const name = this.#nameOf(userId);
+    return name.slice(0, 1) || "·";
   }
 
   #toast(message: string): void {

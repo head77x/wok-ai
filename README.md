@@ -31,7 +31,7 @@ npm run build
 npm run dev
 ```
 
-브라우저에서 http://127.0.0.1:8787 을 열고 `jimin@hanbit.wok` / `wok1234` 로 로그인합니다. `Cmd/Ctrl+K` 로 통합 검색을 엽니다.
+브라우저에서 http://127.0.0.1:8787 을 열고 `jimin@hanbit.wok` / `wok1234` 로 로그인합니다. `Cmd/Ctrl+K` 로 통합 검색을 엽니다. 데스크톱은 아이콘 레일·사이드바·본문의 3열 워크스페이스이고, 768px 미만에서는 상단 헤더·단일 화면·하단 탭(메신저, 문서, 캘린더, 할 일, 더보기)으로 바뀝니다.
 
 ## Test and typecheck
 

@@ -1,0 +1,338 @@
+@import "tailwindcss";
+
+@source "../**/*.{ts,html}";
+@source "../components/**/*.ts";
+
+:root {
+  --wok-accent: #3370ff;
+  --wok-accent-hover: #245bdb;
+  --wok-accent-soft: rgba(51, 112, 255, 0.12);
+  --wok-rail: #1f2329;
+  --wok-rail-text: #c9cdd4;
+  --wok-bg: #f5f6f7;
+  --wok-surface: #ffffff;
+  --wok-surface-muted: #f2f3f5;
+  --wok-border: #e5e6eb;
+  --wok-text: #1f2329;
+  --wok-muted: #646a73;
+  --wok-shadow: 0 8px 28px rgba(31, 35, 41, 0.08);
+  --wok-shadow-lg: 0 18px 48px rgba(31, 35, 41, 0.14);
+  --vp-accent: var(--wok-accent);
+  --vp-accent-hover: var(--wok-accent-hover);
+  --vp-accent-text: #ffffff;
+  --vp-bg: var(--wok-bg);
+  --vp-surface: var(--wok-surface);
+  --vp-surface-muted: var(--wok-surface-muted);
+  --vp-border: var(--wok-border);
+  --vp-text: var(--wok-text);
+  --vp-text-muted: var(--wok-muted);
+  --vp-select: var(--wok-accent-soft);
+  --vp-focus: rgba(51, 112, 255, 0.35);
+  --vp-link: var(--wok-accent);
+  --vp-font-sans: "Pretendard Variable", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --vp-radius: 10px;
+  --vp-radius-sm: 8px;
+}
+
+html[data-pc-scheme="dark"],
+[data-ui-id="app"].wok-dark {
+  --wok-bg: #17181c;
+  --wok-surface: #1f2329;
+  --wok-surface-muted: #2b2f36;
+  --wok-border: rgba(255, 255, 255, 0.1);
+  --wok-text: #f5f6f7;
+  --wok-muted: #8f959e;
+  --wok-accent-soft: rgba(51, 112, 255, 0.22);
+  --wok-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  --wok-shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.45);
+  --vp-bg: var(--wok-bg);
+  --vp-surface: var(--wok-surface);
+  --vp-surface-muted: var(--wok-surface-muted);
+  --vp-border: var(--wok-border);
+  --vp-text: var(--wok-text);
+  --vp-text-muted: var(--wok-muted);
+  --vp-select: var(--wok-accent-soft);
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--wok-bg);
+  color: var(--wok-text);
+  font-family: var(--vp-font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 106, 115, 0.45) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(100, 106, 115, 0.4);
+  border-radius: 99px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-ui-id="app"] {
+  background: var(--wok-bg);
+  color: var(--wok-text);
+}
+
+[data-ui-id="login"] {
+  background:
+    radial-gradient(1200px 480px at 50% -10%, rgba(51, 112, 255, 0.16), transparent 60%),
+    linear-gradient(180deg, #eef3ff 0%, var(--wok-bg) 46%);
+}
+
+[data-ui-id="login-card"] {
+  background: var(--wok-surface);
+  border: 1px solid var(--wok-border);
+  border-radius: 16px;
+  box-shadow: var(--wok-shadow-lg);
+}
+
+[data-ui-id="login-brand"] {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  color: var(--wok-accent);
+}
+
+[data-ui-id="login-sub"],
+[data-ui-id="login-hint"] {
+  color: var(--wok-muted);
+}
+
+[data-ui-id="login-hint"] {
+  font-size: 12px;
+}
+
+[data-ui-id="menu"] {
+  background: var(--wok-surface);
+  border-bottom: 1px solid var(--wok-border);
+}
+
+[data-ui-id="rail"] {
+  background: var(--wok-rail);
+  color: #fff;
+}
+
+[data-ui-id="rail-brand"] {
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+[data-ui-id="nav"] .pc-buttons,
+[data-ui-id="nav"] {
+  background: transparent;
+  color: var(--wok-rail-text);
+}
+
+[data-ui-id="nav"] button {
+  color: #e8eaed;
+  min-height: 40px;
+  border-radius: 10px;
+  justify-content: center;
+}
+
+[data-ui-id="nav"] button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+[data-ui-id="nav"] button[aria-pressed="true"] {
+  background: var(--wok-accent);
+  color: #fff;
+}
+
+[data-ui-id="rail-theme"] button,
+[data-ui-id="rail-search"] button {
+  color: var(--wok-rail-text);
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-ui-id="sidebar"] {
+  background: var(--wok-surface);
+  border-right: 1px solid var(--wok-border);
+}
+
+[data-ui-id="side-title"] {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+[data-ui-id="workspace"],
+[data-ui-id^="page-"] {
+  background: var(--wok-surface);
+}
+
+[data-ui-id="msg-title"],
+[data-ui-id="docs-title"],
+[data-ui-id="wiki-title"],
+[data-ui-id$="-title"] {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+[data-ui-id="msg-list"],
+[data-ui-id="side-list"],
+[data-ui-id$="-list"] {
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
+}
+
+[data-ui-id="msg-list"] li {
+  min-height: 52px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  white-space: normal;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+[data-ui-id="msg-list"] li span,
+[data-ui-id="msg-list"] li {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+[data-ui-id="side-list"] li {
+  min-height: 44px;
+  border-radius: 8px;
+}
+
+[data-ui-id="msg-input"] .pc-memo,
+[data-ui-id="msg-thread"] .pc-memo {
+  border-radius: 12px;
+  background: var(--wok-surface-muted);
+  box-shadow: none;
+}
+
+[data-ui-id="status"] {
+  background: var(--wok-surface-muted);
+  color: var(--wok-muted);
+}
+
+[data-ui-id="mobile-header"] {
+  background: var(--wok-surface);
+  border-bottom: 1px solid var(--wok-border);
+}
+
+[data-ui-id="mobile-tabs"] {
+  background: var(--wok-surface);
+  border-top: 1px solid var(--wok-border);
+}
+
+[data-ui-id="mobile-tabs"] button {
+  min-height: 44px;
+  flex: 1;
+  justify-content: center;
+}
+
+[data-ui-id="mobile-title"] {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.pc-button,
+.pc-edit input,
+.pc-memo,
+.pc-combo select,
+.pc-date input {
+  min-height: 36px;
+}
+
+html[data-vp-breakpoint="sm"] .pc-button,
+html[data-vp-breakpoint="sm"] .pc-edit input,
+html[data-vp-breakpoint="sm"] .pc-memo,
+html[data-vp-breakpoint="sm"] .pc-list li,
+html[data-vp-breakpoint="sm"] .pc-buttons button {
+  min-height: 44px;
+}
+
+.pc-toast {
+  left: auto !important;
+  right: 16px !important;
+  top: auto !important;
+  bottom: 24px !important;
+  width: min(360px, calc(100vw - 32px)) !important;
+}
+
+html[data-vp-breakpoint="sm"] .pc-toast {
+  bottom: 76px !important;
+}
+
+html[data-vp-breakpoint="sm"] [data-ui-id="login-card"] {
+  width: min(420px, calc(100vw - 32px)) !important;
+  left: 16px !important;
+  padding: 24px !important;
+}
+
+html[data-vp-breakpoint="sm"] [data-ui-id="login-card"] > [data-ui-id] {
+  width: 100% !important;
+  max-width: 100% !important;
+  left: 0 !important;
+}
+
+[data-ui-id="mobile-tabs"] .pc-buttons,
+[data-ui-id="mobile-tabs"] {
+  width: 100%;
+}
+
+[data-ui-id="mobile-tabs"] button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 2px;
+  font-size: 11px;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+html[data-vp-breakpoint="sm"] [data-ui-id="docs-toolbar"] .pc-buttons,
+html[data-vp-breakpoint="sm"] [data-ui-id="msg-actions"] .pc-buttons,
+html[data-vp-breakpoint="sm"] [data-ui-id="drive-tools"] .pc-buttons,
+html[data-vp-breakpoint="sm"] [data-ui-id="cal-tools"] .pc-buttons,
+html[data-vp-breakpoint="sm"] [data-ui-id="approval-tools"] .pc-buttons,
+html[data-vp-breakpoint="sm"] [data-ui-id="base-tools"] .pc-buttons {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+}
+
+html[data-vp-breakpoint="sm"] .pc-grid,
+html[data-vp-breakpoint="sm"] .pc-kanban,
+html[data-vp-breakpoint="sm"] .pc-schedule {
+  max-width: 100%;
+}
+
+html[data-vp-breakpoint="sm"] .pc-modal-panel {
+  min-width: 0;
+  width: min(420px, 94vw);
+}

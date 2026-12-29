@@ -97,9 +97,27 @@
       "type": "boolean",
       "description": "The dark.",
       "default": false
+    },
+    "breakpoint": {
+      "type": "\"sm\" | \"md\" | \"lg\"",
+      "description": "The breakpoint.",
+      "default": "lg"
     }
   },
   "actions": {
+    "onViewport": {
+      "description": "on viewport.",
+      "payload": {
+        "breakpoint": {
+          "type": "string | undefined",
+          "description": "The breakpoint."
+        },
+        "width": {
+          "type": "number | undefined",
+          "description": "The width."
+        }
+      }
+    },
     "onLogin": {
       "description": "on login."
     },
@@ -142,6 +160,39 @@
           "description": "The name."
         }
       }
+    },
+    "onMobileSearch": {
+      "description": "on mobile search."
+    },
+    "onMobileTheme": {
+      "description": "on mobile theme."
+    },
+    "onMobileBack": {
+      "description": "on mobile back."
+    },
+    "onMobileList": {
+      "description": "on mobile list."
+    },
+    "onMobileTab": {
+      "description": "on mobile tab.",
+      "payload": {
+        "name": {
+          "type": "string | undefined",
+          "description": "The name."
+        }
+      }
+    },
+    "onMorePick": {
+      "description": "on more pick.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onSendClick": {
+      "description": "on send click."
     },
     "onKey": {
       "description": "on key.",
@@ -709,7 +760,8 @@
     }
   },
   "lifecycle": [
-    "start"
+    "start",
+    "update"
   ],
   "tags": [
     "wok",

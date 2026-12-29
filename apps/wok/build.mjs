@@ -13,6 +13,8 @@ const { bytes } = await buildSingleHtml({
   entry: join(here, "web/main.ts"),
   template: join(here, "web/index.html"),
   outfile: join(dist, "wok.html"),
+  css: join(here, "web/app.css"),
+  tailwind: true,
 });
 
 await build({

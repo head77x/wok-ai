@@ -86,6 +86,6 @@ npm install                # vibe-prefab과 빌드 도구 설치
 npm run dev                # 로컬 http-server + 메모리 DB/스토리지, 한국어 데모 시드
 npm test                   # 빌드 후 헤드리스 UI·API 테스트
 npm run typecheck          # 타입 검사
-npm run build              # apps/wok/dist/wok.html 및 Lambda 번들
+npm run build              # apps/wok/dist/wok.html (Tailwind CSS 포함) 및 Lambda 번들
 npm run manifest -- apps/wok/components/<name>
 ```
