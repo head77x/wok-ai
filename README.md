@@ -8,6 +8,7 @@ Wok.AI는 메신저, 문서, 위키, 베이스, 캘린더, 할 일, 드라이브
 - Feature checklist: [docs/lark-feature-matrix.md](docs/lark-feature-matrix.md)
 - Demo tenant: **한빛테크**
 - Demo login: `jimin@hanbit.wok` / `wok1234`
+- First visit: choose **비즈니스/팀** or **개인 사용**, then create a free workspace. ECM storage may need a Pro plan when hosted capacity is exceeded; connecting your own storage (BYOS) keeps ECM free.
 
 Lark and Feishu are trademarks of their owners. This project is independent.
 
@@ -31,7 +32,7 @@ npm run build
 npm run dev
 ```
 
-브라우저에서 http://127.0.0.1:8787 을 열고 `jimin@hanbit.wok` / `wok1234` 로 로그인합니다. `Cmd/Ctrl+K` 로 통합 검색을 엽니다. 데스크톱은 아이콘 레일·사이드바·본문의 3열 워크스페이스이고, 768px 미만에서는 상단 헤더·단일 화면·하단 탭(메신저, 문서, 캘린더, 할 일, 더보기)으로 바뀝니다.
+브라우저에서 http://127.0.0.1:8787 을 엽니다. 첫 화면에서 비즈니스/팀 또는 개인 사용을 고르고 무료 워크스페이스를 만들 수 있습니다. 데모는 `jimin@hanbit.wok` / `wok1234` 로 로그인합니다. Wok.AI는 무료로 시작하며, 클라우드 ECM 용량에 따라 Pro 유료 요금제가 필요할 수 있습니다. ECM도 고객 본인 스토리지(BYOS)를 쓰면 무료입니다. `Cmd/Ctrl+K` 로 통합 검색을 엽니다. 데스크톱은 아이콘 레일·사이드바·본문의 3열 워크스페이스이고, 768px 미만에서는 상단 헤더·단일 화면·하단 탭(메신저, 문서, 캘린더, 할 일, 더보기)으로 바뀝니다.
 
 ## Test and typecheck
 

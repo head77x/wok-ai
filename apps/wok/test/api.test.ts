@@ -251,6 +251,92 @@ test("calendar CRUD, RSVP, recurrence, calendars, and personal privacy", async (
   assert.deepEqual(errors, []);
 });
 
+test("onboarding creates an isolated tenant and login returns to it", async () => {
+  const { request, errors } = await startMemory();
+  const missing = await request("POST", "/api/auth/onboard", { usageType: "business", email: "new@acme.wok" });
+  assert.equal(missing.status, 400);
+
+  const created = await request("POST", "/api/auth/onboard", {
+    usageType: "business",
+    firstName: "민수",
+    lastName: "김",
+    title: "대표 / 임원",
+    email: "minsu@acme.wok",
+    password: "secret1",
+    orgName: "에이콘랩",
+    countryCode: "+82",
+    phone: "010-2000-3000",
+    orgSize: "1–10명",
+    industry: "AI / 딥테크",
+    region: "대한민국",
+    storageMode: "hosted",
+  });
+  assert.equal(created.status, 201);
+  assert.ok(created.data.token);
+  assert.equal(created.data.user.email, "minsu@acme.wok");
+  assert.equal(created.data.user.role, "admin");
+  assert.equal(created.data.workspace.orgName, "에이콘랩");
+  assert.equal(created.data.workspace.plan, "free");
+  const token = created.data.token as string;
+
+  const boot = await request("GET", "/api/bootstrap", undefined, token);
+  assert.equal(boot.status, 200);
+  assert.equal(boot.data.workspace.orgName, "에이콘랩");
+  assert.ok(boot.data.channels.some((channel: { name: string }) => channel.name === "일반"));
+  assert.ok(boot.data.channels.some((channel: { name: string }) => channel.name === "공지"));
+  assert.ok(boot.data.docs.some((doc: { title: string }) => String(doc.title).includes("에이콘랩 워크스페이스 시작 가이드")));
+  assert.ok(boot.data.calendars.some((calendar: { name: string }) => calendar.name === "내 캘린더"));
+  assert.ok(boot.data.tasks.some((task: { title: string }) => String(task.title).includes("온보딩 체크리스트")));
+  assert.equal(boot.data.members.length, 1);
+  assert.equal(boot.data.channels.some((channel: { id: string }) => channel.id === "c-general"), false);
+
+  const dup = await request("POST", "/api/auth/onboard", {
+    usageType: "personal",
+    firstName: "민수",
+    lastName: "김",
+    email: "minsu@acme.wok",
+    password: "secret1",
+    orgName: "다른팀",
+    region: "대한민국",
+  });
+  assert.equal(dup.status, 409);
+  assert.match(String(dup.data.error), /이미 등록된 이메일/);
+
+  const again = await request("POST", "/api/auth/login", { email: "minsu@acme.wok", password: "secret1" });
+  assert.equal(again.status, 200);
+  const againBoot = await request("GET", "/api/bootstrap", undefined, again.data.token);
+  assert.equal(againBoot.data.workspace.orgName, "에이콘랩");
+  assert.equal(againBoot.data.docs.some((doc: { title: string }) => doc.title === "Wok.AI 시작하기"), false);
+
+  const demo = await request("POST", "/api/auth/login", { email: "jimin@hanbit.wok", password: "wok1234" });
+  assert.equal(demo.status, 200);
+  const demoBoot = await request("GET", "/api/bootstrap", undefined, demo.data.token);
+  assert.equal(demoBoot.data.workspace.orgName ?? demoBoot.data.workspace.name, "한빛테크");
+  assert.ok(demoBoot.data.channels.some((channel: { id: string }) => channel.id === "c-general"));
+  assert.equal(demoBoot.data.docs.some((doc: { title: string }) => String(doc.title).includes("에이콘랩")), false);
+  assert.equal(demoBoot.data.members.some((member: { email: string }) => member.email === "minsu@acme.wok"), false);
+
+  const personal = await request("POST", "/api/auth/onboard", {
+    usageType: "personal",
+    firstName: "하늘",
+    lastName: "이",
+    title: "프리랜서 / 개인",
+    email: "haneul.personal@wok.local",
+    password: "personal",
+    orgName: "하늘 개인팀",
+    orgSize: "1명 (개인)",
+    industry: "콘텐츠 / 미디어",
+    region: "대한민국",
+    storageMode: "byos",
+  });
+  assert.equal(personal.status, 201);
+  const personalBoot = await request("GET", "/api/bootstrap", undefined, personal.data.token);
+  assert.equal(personalBoot.data.workspace.orgName, "하늘 개인팀");
+  assert.equal(personalBoot.data.workspace.storageMode, "byos");
+  assert.equal(personalBoot.data.channels.some((channel: { name: string }) => channel.name === "일반"), true);
+  assert.deepEqual(errors, []);
+});
+
 test("http-lambda handle answers health without AWS", async () => {
   const answers: Received[] = [];
   const program = createWokServerProgram({

@@ -133,6 +133,150 @@
     "onLogin": {
       "description": "on login."
     },
+    "onShowLogin": {
+      "description": "on show login."
+    },
+    "onShowOnboard": {
+      "description": "on show onboard."
+    },
+    "onDemo": {
+      "description": "on demo."
+    },
+    "onPickBusiness": {
+      "description": "on pick business."
+    },
+    "onPickPersonal": {
+      "description": "on pick personal."
+    },
+    "onOnboardStart": {
+      "description": "on onboard start."
+    },
+    "onOnboardBack": {
+      "description": "on onboard back."
+    },
+    "onJobPick": {
+      "description": "on job pick.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onSizePick": {
+      "description": "on size pick.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onIndustryPick": {
+      "description": "on industry pick.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onRegionPick": {
+      "description": "on region pick.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onCountryPick": {
+      "description": "on country pick.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onStoragePick": {
+      "description": "on storage pick.",
+      "payload": {
+        "itemIndex": {
+          "type": "number | undefined",
+          "description": "The item index."
+        }
+      }
+    },
+    "onMarketing": {
+      "description": "on marketing.",
+      "payload": {
+        "checked": {
+          "type": "boolean | undefined",
+          "description": "The checked."
+        }
+      }
+    },
+    "onOnboardSubmit": {
+      "description": "on onboard submit."
+    },
+    "onOnboardFirst": {
+      "description": "on onboard first.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onOnboardLast": {
+      "description": "on onboard last.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onOnboardEmail": {
+      "description": "on onboard email.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onOnboardPassword": {
+      "description": "on onboard password.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onOnboardOrg": {
+      "description": "on onboard org.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onOnboardPhone": {
+      "description": "on onboard phone.",
+      "payload": {
+        "text": {
+          "type": "string | undefined",
+          "description": "The text."
+        }
+      }
+    },
+    "onLogout": {
+      "description": "on logout."
+    },
     "onEmail": {
       "description": "on email.",
       "payload": {

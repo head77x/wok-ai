@@ -23,6 +23,7 @@ import { MessageDialog } from "vibe-prefab/components/message-dialog/index.js";
 import { Modal } from "vibe-prefab/components/modal/index.js";
 import { OoxmlPackageCodec } from "vibe-prefab/components/ooxml-package/index.js";
 import { Panel } from "vibe-prefab/components/panel/index.js";
+import { RadioGroup } from "vibe-prefab/components/radio-group/index.js";
 import { RestClient } from "vibe-prefab/components/rest-client/index.js";
 import { RichTextEditor } from "vibe-prefab/components/rich-text-editor/index.js";
 import { ScheduleView } from "vibe-prefab/components/schedule-view/index.js";
@@ -126,14 +127,16 @@ export function createWokUiProgram(options: UiOptions): Program {
   program.addThing(control("mobile-me", { parent: "mobile-header", align: "right", width: 44, className: "min-h-[44px]" }, "avatar", Avatar, { name: "한지민", size: 32, presence: "online", onClick: { ...SHELL, action: "onMe" } }));
   program.addThing(control("mobile-title", { parent: "mobile-header", align: "client" }, "label", Label, { caption: "메신저", alignment: "center" }));
 
-  program.addThing(control("login", { parent: "app", align: "client", className: "flex items-center justify-center" }, "panel", Panel, { layout: "absolute" }));
-  program.addThing(control("login-card", { parent: "login", align: "center", width: 420, height: 460, className: "max-w-[420px]" }, "panel", Panel, { layout: "stack", padding: 32, gap: 12, frame: "none" }));
+  addOnboarding(program);
+  program.addThing(control("login", { parent: "app", align: "client", visible: false, className: "flex items-center justify-center" }, "panel", Panel, { layout: "absolute" }));
+  program.addThing(control("login-card", { parent: "login", align: "center", width: 420, height: 500, className: "max-w-[420px]" }, "panel", Panel, { layout: "stack", padding: 32, gap: 12, frame: "none" }));
   program.addThing(control("login-brand", { parent: "login-card", height: 44, width: 356, className: "w-full" }, "label", Label, { caption: "Wok.AI", alignment: "center" }));
-  program.addThing(control("login-sub", { parent: "login-card", height: 28, width: 356, className: "w-full" }, "label", Label, { caption: "한빛테크 워크스페이스에 로그인", alignment: "center" }));
+  program.addThing(control("login-sub", { parent: "login-card", height: 28, width: 356, className: "w-full" }, "label", Label, { caption: "워크스페이스에 로그인", alignment: "center" }));
   program.addThing(control("login-email", { parent: "login-card", height: 64, width: 356, className: "min-h-[44px] w-full" }, "edit", Edit, { kind: "email", text: "jimin@hanbit.wok", placeholder: "이메일", label: "이메일" }));
   program.addThing(control("login-password", { parent: "login-card", height: 64, width: 356, className: "min-h-[44px] w-full" }, "edit", Edit, { kind: "password", text: "wok1234", placeholder: "비밀번호", label: "비밀번호", onSubmit: { ...SHELL, action: "onLogin" } }));
   program.addThing(control("login-go", { parent: "login-card", height: 44, width: 356, className: "min-h-[44px] w-full" }, "button", Button, { caption: "로그인", kind: "default", variant: "primary", onClick: { ...SHELL, action: "onLogin" } }));
   program.addThing(control("login-hint", { parent: "login-card", height: 40, width: 356, className: "w-full" }, "label", Label, { caption: "데모 계정  jimin@hanbit.wok  /  wok1234", alignment: "center", wordWrap: true }));
+  program.addThing(control("login-back", { parent: "login-card", height: 36, width: 356, className: "w-full" }, "button", Button, { caption: "처음이신가요? 워크스페이스 만들기", variant: "ghost", onClick: { ...SHELL, action: "onShowOnboard" } }));
 
   program.addThing(control("rail", { parent: "app", align: "left", width: 64, visible: false, className: "overflow-y-auto" }, "panel", Panel, { layout: "absolute", padding: 6 }));
   program.addThing(control("rail-brand", { parent: "rail", align: "top", height: 36 }, "label", Label, { caption: "Wok", alignment: "center" }));
@@ -147,7 +150,9 @@ export function createWokUiProgram(options: UiOptions): Program {
   }));
 
   program.addThing(control("sidebar", { parent: "app", align: "left", width: 248, visible: false, className: "overflow-hidden" }, "panel", Panel, { layout: "absolute", padding: 12 }));
+  program.addThing(control("side-workspace", { parent: "sidebar", align: "top", height: 28 }, "label", Label, { caption: "한빛테크 · 무료" }));
   program.addThing(control("side-title", { parent: "sidebar", align: "top", height: 32 }, "label", Label, { caption: "메신저" }));
+  program.addThing(control("side-logout", { parent: "sidebar", align: "bottom", height: 36, className: "min-h-[36px]" }, "button", Button, { caption: "로그아웃", variant: "ghost", onClick: { ...SHELL, action: "onLogout" } }));
   program.addThing(control("side-search", { parent: "sidebar", align: "top", height: 40, className: "min-h-[40px]" }, "edit", Edit, { kind: "search", placeholder: "검색  ⌘K", onSubmit: { ...SHELL, action: "onSideSearch" } }));
   program.addThing(control("side-new", { parent: "sidebar", align: "bottom", height: 40, className: "min-h-[40px]" }, "button", Button, { caption: "새로 만들기", variant: "secondary", onClick: { ...SHELL, action: "onCreate" } }));
   program.addThing(control("side-list", { parent: "sidebar", align: "client" }, "list-box", ListBox, { onClick: { ...SHELL, action: "onSide" } }));
@@ -202,7 +207,7 @@ export function createWokUiProgram(options: UiOptions): Program {
     ],
   });
   program.addThing(control("more-list", { parent: "more-modal", left: 12, top: 12, width: 336, height: 400 }, "list-box", ListBox, {
-    items: MORE_MODULES.map((item) => item.caption),
+    items: [...MORE_MODULES.map((item) => item.caption), "로그아웃"],
     onClick: { ...SHELL, action: "onMorePick" },
   }));
 
@@ -238,6 +243,100 @@ export function createWokUiProgram(options: UiOptions): Program {
     ],
   });
   return program;
+}
+
+const TITLES = ["대표 / 임원", "PM / 기획", "개발 / 엔지니어", "디자인", "마케팅 / 영업", "운영 / HR", "프리랜서 / 개인", "기타"];
+const BIZ_SIZES = ["1–10명", "11–50명", "51–200명", "201–1,000명", "1,000명 이상"];
+const INDUSTRIES = ["IT / 소프트웨어", "AI / 딥테크", "제조 / 하드웨어", "커머스 / 유통", "금융 / 핀테크", "교육", "콘텐츠 / 미디어", "컨설팅 / 에이전시", "기타"];
+const REGIONS = ["대한민국", "미국", "일본", "싱가포르", "홍콩", "기타"];
+const COUNTRY_CODES = ["+82", "+1", "+81", "+86", "+852", "+65"];
+const STORAGE_MODES = [
+  "Wok.AI 기본 ECM 스토리지 (무료 시작 · 용량 초과 시 Pro 전환 가능)",
+  "고객 본인 스토리지(BYOS) 연결 예정 (ECM 포함 무료)",
+];
+
+function onboardField(program: Program, id: string, parent: string, height: number, key: string, widget: ComponentSpec["type"], widgetProps: Record<string, unknown> = {}): void {
+  program.addThing(control(id, { parent, height, width: 520, className: "w-full min-h-[40px]" }, key, widget, widgetProps));
+}
+
+function addOnboarding(program: Program): void {
+  program.addThing(control("onboard", { parent: "app", align: "client", className: "flex items-center justify-center" }, "panel", Panel, { layout: "absolute" }));
+  program.addThing(control("onboard-card", { parent: "onboard", align: "center", width: 560, height: 860, className: "max-w-[560px]" }, "panel", Panel, { layout: "cards", padding: 0, frame: "none" }));
+
+  program.addThing(control("onboard-step1", { parent: "onboard-card", align: "client" }, "panel", Panel, { layout: "stack", padding: 28, gap: 12, scroll: true }));
+  onboardField(program, "onboard-brand", "onboard-step1", 36, "label", Label, { caption: "Wok.AI", alignment: "center" });
+  onboardField(program, "onboard-login-link", "onboard-step1", 32, "button", Button, { caption: "이미 계정이 있으신가요? 로그인", variant: "ghost", onClick: { ...SHELL, action: "onShowLogin" } });
+  onboardField(program, "onboard-title", "onboard-step1", 40, "label", Label, { caption: "Wok.AI를 어떻게 사용하시겠습니까?", alignment: "center", wordWrap: true });
+  onboardField(program, "onboard-sub", "onboard-step1", 28, "label", Label, { caption: "개인 맞춤화된 기능과 리소스를 제안합니다.", alignment: "center", wordWrap: true });
+  program.addThing(control("onboard-usage-biz", { parent: "onboard-step1", height: 88, width: 520, hint: "회사·조직·프로젝트 팀 협업 워크스페이스", className: "w-full onboard-choice" }, "button", Button, {
+    caption: "비즈니스/팀 전용",
+    icon: "💼",
+    variant: "secondary",
+    toggle: true,
+    onClick: { ...SHELL, action: "onPickBusiness" },
+  }));
+  onboardField(program, "onboard-usage-biz-desc", "onboard-step1", 24, "label", Label, { caption: "회사·조직·프로젝트 팀 협업 워크스페이스", alignment: "center", wordWrap: true });
+  program.addThing(control("onboard-usage-personal", { parent: "onboard-step1", height: 88, width: 520, hint: "1인 업무·개인 프로젝트·소규모 개인팀", className: "w-full onboard-choice" }, "button", Button, {
+    caption: "개인 사용용",
+    icon: "💻",
+    variant: "secondary",
+    toggle: true,
+    onClick: { ...SHELL, action: "onPickPersonal" },
+  }));
+  onboardField(program, "onboard-usage-personal-desc", "onboard-step1", 24, "label", Label, { caption: "1인 업무·개인 프로젝트·소규모 개인팀", alignment: "center", wordWrap: true });
+  onboardField(program, "onboard-price", "onboard-step1", 108, "label", Label, {
+    caption: "기본 무료 사용: Wok.AI는 무료로 시작하고 사용할 수 있습니다.  Pro 버전 안내: 제공되는 클라우드 ECM(파일·문서) 스토리지 용량에 따라 Pro 유료 요금제 전환이 필요할 수 있습니다.  자체 스토리지(BYOS) 완전 무료: ECM도 고객 본인의 스토리지(자체 S3 등)를 연결해 이용하면 무료로 사용할 수 있습니다.",
+    wordWrap: true,
+  });
+  program.addThing(control("onboard-start", { parent: "onboard-step1", height: 48, width: 520, enabled: false, className: "w-full min-h-[44px]" }, "button", Button, {
+    caption: "시작하기",
+    variant: "primary",
+    onClick: { ...SHELL, action: "onOnboardStart" },
+  }));
+  onboardField(program, "onboard-demo", "onboard-step1", 36, "button", Button, { caption: "데모 워크스페이스 둘러보기 (jimin@hanbit.wok)", variant: "ghost", onClick: { ...SHELL, action: "onDemo" } });
+
+  program.addThing(control("onboard-step2", { parent: "onboard-card", align: "client" }, "panel", Panel, { layout: "stack", padding: 24, gap: 8, scroll: true }));
+  onboardField(program, "onboard-back", "onboard-step2", 36, "button", Button, { caption: "← 이전", variant: "ghost", onClick: { ...SHELL, action: "onOnboardBack" } });
+  onboardField(program, "onboard-step2-title", "onboard-step2", 36, "label", Label, { caption: "기업 생성", alignment: "center" });
+  onboardField(program, "onboard-profile-label", "onboard-step2", 24, "label", Label, { caption: "프로필" });
+  program.addThing(control("onboard-name-row", { parent: "onboard-step2", height: 72, width: 520, className: "w-full" }, "panel", Panel, { layout: "grid", columns: 2, gap: 8 }));
+  program.addThing(control("onboard-first", { parent: "onboard-name-row", height: 64, width: 240, className: "w-full min-h-[44px]" }, "edit", Edit, { label: "이름", placeholder: "이름" }));
+  program.addThing(control("onboard-last", { parent: "onboard-name-row", height: 64, width: 240, className: "w-full min-h-[44px]" }, "edit", Edit, { label: "성", placeholder: "성" }));
+  onboardField(program, "onboard-title-label", "onboard-step2", 20, "label", Label, { caption: "직함" });
+  onboardField(program, "onboard-job", "onboard-step2", 44, "combo-box", ComboBox, { items: TITLES, itemIndex: 0, onChange: { ...SHELL, action: "onJobPick" } });
+  onboardField(program, "onboard-email", "onboard-step2", 64, "edit", Edit, { kind: "email", label: "이메일", placeholder: "이메일" });
+  onboardField(program, "onboard-password", "onboard-step2", 64, "edit", Edit, { kind: "password", label: "비밀번호", placeholder: "6자 이상" });
+  onboardField(program, "onboard-org-label", "onboard-step2", 24, "label", Label, { caption: "기업" });
+  onboardField(program, "onboard-org", "onboard-step2", 64, "edit", Edit, { label: "기업 이름", placeholder: "기업 이름" });
+  program.addThing(control("onboard-phone-row", { parent: "onboard-step2", height: 72, width: 520, className: "w-full" }, "panel", Panel, { layout: "grid", columns: 2, gap: 8 }));
+  program.addThing(control("onboard-cc", { parent: "onboard-phone-row", height: 64, width: 140, className: "w-full" }, "combo-box", ComboBox, { items: COUNTRY_CODES, itemIndex: 0, onChange: { ...SHELL, action: "onCountryPick" } }));
+  program.addThing(control("onboard-phone", { parent: "onboard-phone-row", height: 64, width: 280, className: "w-full min-h-[44px]" }, "edit", Edit, { kind: "tel", label: "전화번호", placeholder: "전화번호" }));
+  onboardField(program, "onboard-size-label", "onboard-step2", 20, "label", Label, { caption: "기업 규모" });
+  onboardField(program, "onboard-size", "onboard-step2", 44, "combo-box", ComboBox, { items: BIZ_SIZES, itemIndex: 0, onChange: { ...SHELL, action: "onSizePick" } });
+  onboardField(program, "onboard-industry-label", "onboard-step2", 20, "label", Label, { caption: "업종" });
+  onboardField(program, "onboard-industry", "onboard-step2", 44, "combo-box", ComboBox, { items: INDUSTRIES, itemIndex: 0, onChange: { ...SHELL, action: "onIndustryPick" } });
+  onboardField(program, "onboard-region-label", "onboard-step2", 20, "label", Label, { caption: "지역" });
+  onboardField(program, "onboard-region", "onboard-step2", 44, "combo-box", ComboBox, { items: REGIONS, itemIndex: 0, onChange: { ...SHELL, action: "onRegionPick" } });
+  onboardField(program, "onboard-storage-label", "onboard-step2", 20, "label", Label, { caption: "ECM 스토리지 방식 선택" });
+  onboardField(program, "onboard-storage", "onboard-step2", 120, "radio-group", RadioGroup, {
+    caption: "ECM 스토리지",
+    items: STORAGE_MODES,
+    itemIndex: 0,
+    onClick: { ...SHELL, action: "onStoragePick" },
+  });
+  onboardField(program, "onboard-price2", "onboard-step2", 88, "label", Label, {
+    caption: "Wok.AI는 무료로 사용할 수 있습니다. Pro 버전 전환은 ECM(파일·문서) 용량에 따라 유료 요금제가 필요할 수 있으며, ECM도 고객 본인의 스토리지를 이용하는 경우 무료로 제공됩니다.",
+    wordWrap: true,
+  });
+  onboardField(program, "onboard-marketing", "onboard-step2", 72, "check-box", CheckBox, {
+    caption: "Wok.AI는 업데이트 및 제품 소식을 나에게 보낼 수 있습니다. 언제든지 구독을 취소할 수 있다는 것을 이해합니다.",
+    onClick: { ...SHELL, action: "onMarketing" },
+  });
+  program.addThing(control("onboard-create", { parent: "onboard-step2", height: 48, width: 520, className: "w-full min-h-[44px]" }, "button", Button, {
+    caption: "무료 생성",
+    variant: "primary",
+    onClick: { ...SHELL, action: "onOnboardSubmit" },
+  }));
 }
 
 function addMessenger(program: Program, click: { thing: string; component: string; action: string }): void {
