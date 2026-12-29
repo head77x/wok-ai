@@ -34,9 +34,11 @@ import { Toast } from "vibe-prefab/components/toast/index.js";
 import { TreeView } from "vibe-prefab/components/tree-view/index.js";
 import { ZipCodec } from "vibe-prefab/components/zip-codec/index.js";
 import { type ComponentSpec, Program, type ProgramOptions, use } from "vibe-prefab/framework/program.js";
+import { WokCalendar } from "./components/wok-calendar/index.js";
 import { WokShell } from "./components/wok-shell/index.js";
 
 export const SHELL = { thing: "shell", component: "wok-shell" } as const;
+export const CAL = { thing: "calendar", component: "wok-calendar" } as const;
 export const API = { thing: "net", component: "api" } as const;
 
 const NAV = [
@@ -216,16 +218,7 @@ export function createWokUiProgram(options: UiOptions): Program {
   program.addThing(control("record-url", { parent: "record-modal", left: 16, top: 248, width: 440, height: 40 }, "edit", Edit, { kind: "url", label: "링크" }));
   program.addThing(control("record-save", { parent: "record-modal", left: 16, top: 304, width: 120, height: 40 }, "button", Button, { caption: "저장", variant: "primary", onClick: { ...SHELL, action: "onSaveRecord" } }));
 
-  program.addThing({
-    id: "event-modal",
-    components: [use("control", Control, { width: 460, height: 360, className: "max-w-[94vw]" }), use("modal", Modal, { title: "일정", mode: "dialog" })],
-  });
-  program.addThing(control("event-title", { parent: "event-modal", left: 16, top: 16, width: 420, height: 40 }, "edit", Edit, { label: "제목" }));
-  program.addThing(control("event-start", { parent: "event-modal", left: 16, top: 64, width: 420, height: 40 }, "date-picker", DatePicker, { kind: "datetime" }));
-  program.addThing(control("event-end", { parent: "event-modal", left: 16, top: 112, width: 420, height: 40 }, "date-picker", DatePicker, { kind: "datetime" }));
-  program.addThing(control("event-allday", { parent: "event-modal", left: 16, top: 160, width: 200, height: 32 }, "check-box", CheckBox, { caption: "종일" }));
-  program.addThing(control("event-save", { parent: "event-modal", left: 16, top: 204, width: 120, height: 40 }, "button", Button, { caption: "저장", variant: "primary", onClick: { ...SHELL, action: "onSaveEvent" } }));
-  program.addThing(control("event-rsvp", { parent: "event-modal", left: 148, top: 204, width: 120, height: 40 }, "button", Button, { caption: "참석", variant: "secondary", onClick: { ...SHELL, action: "onRsvp" } }));
+  addCalendarDialogs(program);
 
   program.addThing({
     id: "approval-modal",
@@ -330,21 +323,167 @@ function addBase(program: Program): void {
 }
 
 function addCalendar(program: Program): void {
-  program.addThing(control("page-calendar", { parent: "workspace", align: "client" }, "panel", Panel, { layout: "absolute", padding: 16 }));
-  program.addThing(control("cal-tools", { parent: "page-calendar", align: "top", height: 40 }, "button-group", ButtonGroup, {
+  program.addThing(control("page-calendar", { parent: "workspace", align: "client", className: "overflow-hidden" }, "panel", Panel, { layout: "absolute", padding: 0 }));
+  program.addThing(control("cal-toolbar", { parent: "page-calendar", align: "top", height: 52, className: "px-2" }, "panel", Panel, { layout: "absolute", padding: 6 }));
+  program.addThing(control("cal-nav", { parent: "cal-toolbar", align: "left", width: 148 }, "button-group", ButtonGroup, {
+    buttons: [
+      { name: "prev", caption: "‹" },
+      { name: "today", caption: "오늘" },
+      { name: "next", caption: "›" },
+    ],
+    onClick: { ...CAL, action: "onCalAction" },
+  }));
+  program.addThing(control("cal-heading", { parent: "cal-toolbar", align: "left", width: 140 }, "label", Label, { caption: "캘린더" }));
+  program.addThing(control("cal-views", { parent: "cal-toolbar", align: "left", width: 260 }, "button-group", ButtonGroup, {
     wrap: true,
     buttons: [
-      { name: "day", caption: "일" },
-      { name: "week", caption: "주" },
-      { name: "month", caption: "월" },
-      { name: "agenda", caption: "안건" },
-      { name: "today", caption: "오늘" },
-      { name: "new", caption: "새 일정" },
+      { name: "agenda", caption: "일정", kind: "check", group: "view" },
+      { name: "day", caption: "일", kind: "check", group: "view" },
+      { name: "3day", caption: "3일", kind: "check", group: "view", down: true },
+      { name: "week", caption: "주", kind: "check", group: "view", down: true },
+      { name: "month", caption: "월", kind: "check", group: "view" },
     ],
-    onClick: { ...SHELL, action: "onCalAction" },
+    onClick: { ...CAL, action: "onCalAction" },
   }));
-  program.addThing(control("cal-month", { parent: "page-calendar", align: "left", width: 280, height: 220 }, "calendar", Calendar, { firstDayOfWeek: 1, dayNames: ["일", "월", "화", "수", "목", "금", "토"], monthNames: ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"], onChange: { ...SHELL, action: "onCalDate" } }));
-  program.addThing(control("cal-view", { parent: "page-calendar", align: "client" }, "schedule-view", ScheduleView, { view: "week", firstDayOfWeek: 1, hourStart: 8, hourEnd: 20, onSelectSlot: { ...SHELL, action: "onCalSlot" }, onSelectEvent: { ...SHELL, action: "onCalEvent" } }));
+  program.addThing(control("cal-search", { parent: "cal-toolbar", align: "client", className: "min-h-[40px]" }, "edit", Edit, { kind: "search", placeholder: "일정 검색", onChange: { ...CAL, action: "onCalSearch" }, onSubmit: { ...CAL, action: "onCalSearch" } }));
+  program.addThing(control("cal-settings", { parent: "cal-toolbar", align: "right", width: 88, visible: false, hint: "캘린더 설정 / 미니월" }, "button", Button, { caption: "설정", variant: "secondary", onClick: { ...CAL, action: "onOpenSettings" } }));
+  program.addThing(control("cal-export", { parent: "cal-toolbar", align: "right", width: 72, hint: "iCalendar 내보내기" }, "button", Button, { caption: "ics", variant: "ghost", onClick: { ...CAL, action: "onExport" } }));
+  program.addThing(control("cal-new", { parent: "cal-toolbar", align: "right", width: 108 }, "button", Button, { caption: "+ 새 일정", variant: "primary", onClick: { ...CAL, action: "onNewEvent" } }));
+
+  program.addThing(control("cal-side", { parent: "page-calendar", align: "left", width: 248, className: "overflow-y-auto" }, "panel", Panel, { layout: "stack", padding: 12, gap: 8, scroll: true }));
+  program.addThing(control("cal-month", { parent: "cal-side", height: 220, width: 224 }, "calendar", Calendar, {
+    firstDayOfWeek: 1,
+    dayNames: ["일", "월", "화", "수", "목", "금", "토"],
+    monthNames: ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"],
+    onChange: { ...CAL, action: "onCalDate" },
+  }));
+  program.addThing(control("cal-list-label", { parent: "cal-side", height: 24, width: 224 }, "label", Label, { caption: "내 캘린더" }));
+  program.addThing(control("cal-list", { parent: "cal-side", height: 168, width: 224 }, "list-box", ListBox, {
+    checkboxes: true,
+    onClickCheck: { ...CAL, action: "onCalToggle" },
+  }));
+  program.addThing(control("cal-add", { parent: "cal-side", height: 40, width: 224 }, "button", Button, { caption: "캘린더 추가", variant: "secondary", onClick: { ...CAL, action: "onAddCalendar" } }));
+
+  program.addThing(control("cal-view", { parent: "page-calendar", align: "client" }, "schedule-view", ScheduleView, {
+    view: "week",
+    firstDayOfWeek: 1,
+    hourStart: 8,
+    hourEnd: 20,
+    locale: "ko-KR",
+    showToolbar: false,
+    calendars: [
+      { id: "personal", name: "내 캘린더", color: "#3370ff", visible: true },
+      { id: "team", name: "팀 일정", color: "#0ea5e9", visible: true },
+      { id: "product", name: "제품·출시", color: "#10b981", visible: true },
+      { id: "company", name: "회사 행사/공휴일", color: "#f59e0b", visible: true },
+    ],
+    onSelectSlot: { ...CAL, action: "onCalSlot" },
+    onSelectEvent: { ...CAL, action: "onCalEvent" },
+    onNavigate: { ...CAL, action: "onCalNavigate" },
+  }));
+  program.addThing(control("cal-fab", { parent: "page-calendar", left: 318, top: 620, width: 56, height: 56, visible: false, className: "rounded-full" }, "button", Button, {
+    caption: "+",
+    variant: "primary",
+    onClick: { ...CAL, action: "onNewEvent" },
+  }));
+}
+
+function field(program: Program, id: string, parent: string, height: number, key: string, widget: ComponentSpec["type"], widgetProps: Record<string, unknown> = {}): void {
+  program.addThing(control(id, { parent, height, width: 480, className: "w-full min-h-[40px]" }, key, widget, widgetProps));
+}
+
+function addCalendarDialogs(program: Program): void {
+  program.addThing({
+    id: "event-editor",
+    components: [
+      use("control", Control, { width: 560, height: 720, visible: false, className: "max-w-[100vw]" }),
+      use("form", Form, { caption: "새 일정", borderStyle: "dialog", modal: true }),
+    ],
+  });
+  program.addThing(control("event-editor-body", { parent: "event-editor", align: "client" }, "panel", Panel, { layout: "stack", padding: 16, gap: 8, scroll: true }));
+  field(program, "event-title", "event-editor-body", 64, "edit", Edit, { label: "제목", placeholder: "일정 제목" });
+  field(program, "event-allday", "event-editor-body", 36, "check-box", CheckBox, { caption: "종일", onClick: { ...CAL, action: "onAllDay" } });
+  field(program, "event-start-date-label", "event-editor-body", 20, "label", Label, { caption: "시작 날짜" });
+  field(program, "event-start-date", "event-editor-body", 44, "date-picker", DatePicker, { kind: "date", onChange: { ...CAL, action: "onStartDate" } });
+  field(program, "event-end-date-label", "event-editor-body", 20, "label", Label, { caption: "종료 날짜" });
+  field(program, "event-end-date", "event-editor-body", 44, "date-picker", DatePicker, { kind: "date", onChange: { ...CAL, action: "onEndDate" } });
+  field(program, "event-start-label", "event-editor-body", 20, "label", Label, { caption: "시작" });
+  field(program, "event-start", "event-editor-body", 44, "date-picker", DatePicker, { kind: "datetime", onChange: { ...CAL, action: "onStartAt" } });
+  field(program, "event-end-label", "event-editor-body", 20, "label", Label, { caption: "종료" });
+  field(program, "event-end", "event-editor-body", 44, "date-picker", DatePicker, { kind: "datetime", onChange: { ...CAL, action: "onEndAt" } });
+  field(program, "event-calendar-label", "event-editor-body", 20, "label", Label, { caption: "캘린더" });
+  field(program, "event-calendar", "event-editor-body", 44, "combo-box", ComboBox, { items: ["내 캘린더", "팀 일정", "제품·출시", "회사 행사/공휴일"], onChange: { ...CAL, action: "onCalendarPick" } });
+  field(program, "event-color-label", "event-editor-body", 20, "label", Label, { caption: "색상" });
+  field(program, "event-color", "event-editor-body", 44, "combo-box", ComboBox, { items: ["파랑", "하늘", "초록", "노랑", "주황", "빨강", "보라", "회색"], onChange: { ...CAL, action: "onColorPick" } });
+  field(program, "event-recurrence-label", "event-editor-body", 20, "label", Label, { caption: "반복" });
+  field(program, "event-recurrence", "event-editor-body", 44, "combo-box", ComboBox, { items: ["없음", "매일", "평일(월~금)", "매주", "매월", "매년"], onChange: { ...CAL, action: "onRecurrencePick" } });
+  field(program, "event-until-label", "event-editor-body", 20, "label", Label, { caption: "반복 종료일" });
+  field(program, "event-until", "event-editor-body", 44, "date-picker", DatePicker, { kind: "date", onChange: { ...CAL, action: "onUntil" } });
+  field(program, "event-reminder-label", "event-editor-body", 20, "label", Label, { caption: "알림" });
+  field(program, "event-reminder", "event-editor-body", 44, "combo-box", ComboBox, { items: ["없음", "정시", "10분 전", "30분 전", "1시간 전", "1일 전"], itemIndex: 3, onChange: { ...CAL, action: "onReminderPick" } });
+  field(program, "event-location", "event-editor-body", 64, "edit", Edit, { label: "장소" });
+  field(program, "event-video", "event-editor-body", 64, "edit", Edit, { kind: "url", label: "화상회의 링크" });
+  field(program, "event-meet", "event-editor-body", 40, "button", Button, { caption: "Wok 미팅 링크 생성", variant: "secondary", onClick: { ...CAL, action: "onMakeMeet" } });
+  field(program, "event-attendees-label", "event-editor-body", 20, "label", Label, { caption: "참석자" });
+  field(program, "event-attendees", "event-editor-body", 140, "list-box", ListBox, { checkboxes: true, multiSelect: true });
+  field(program, "event-busy-label", "event-editor-body", 20, "label", Label, { caption: "표시 상태" });
+  field(program, "event-busy", "event-editor-body", 44, "combo-box", ComboBox, { items: ["바쁨", "한가함"], onChange: { ...CAL, action: "onBusyPick" } });
+  field(program, "event-visibility-label", "event-editor-body", 20, "label", Label, { caption: "공개 범위" });
+  field(program, "event-visibility", "event-editor-body", 44, "combo-box", ComboBox, { items: ["기본", "공개", "비공개"], onChange: { ...CAL, action: "onVisibilityPick" } });
+  field(program, "event-desc-label", "event-editor-body", 20, "label", Label, { caption: "설명" });
+  field(program, "event-desc", "event-editor-body", 88, "memo", Memo, { placeholder: "일정 설명" });
+  field(program, "event-save", "event-editor-body", 44, "button", Button, { caption: "저장", variant: "primary", onClick: { ...CAL, action: "onSaveEvent" } });
+
+  program.addThing({
+    id: "event-detail",
+    components: [
+      use("control", Control, { width: 480, height: 640, visible: false, className: "max-w-[100vw]" }),
+      use("form", Form, { caption: "일정", borderStyle: "dialog", modal: true }),
+    ],
+  });
+  program.addThing(control("event-detail-body", { parent: "event-detail", align: "client" }, "panel", Panel, { layout: "stack", padding: 16, gap: 8, scroll: true }));
+  field(program, "detail-color", "event-detail-body", 8, "panel", Panel, { layout: "absolute" });
+  field(program, "detail-title", "event-detail-body", 32, "label", Label, { caption: "일정" });
+  field(program, "detail-when", "event-detail-body", 40, "label", Label, { caption: "", wordWrap: true });
+  field(program, "detail-repeat", "event-detail-body", 24, "label", Label, { caption: "반복 없음" });
+  field(program, "detail-calendar", "event-detail-body", 24, "label", Label, { caption: "캘린더" });
+  field(program, "detail-location", "event-detail-body", 24, "label", Label, { caption: "장소" });
+  field(program, "detail-video", "event-detail-body", 40, "label", Label, { caption: "화상회의", wordWrap: true });
+  field(program, "detail-reminder", "event-detail-body", 24, "label", Label, { caption: "알림" });
+  field(program, "detail-status", "event-detail-body", 24, "label", Label, { caption: "바쁨" });
+  field(program, "detail-desc", "event-detail-body", 64, "label", Label, { caption: "", wordWrap: true });
+  field(program, "detail-attendees", "event-detail-body", 88, "label", Label, { caption: "", wordWrap: true });
+  program.addThing(control("detail-rsvp", { parent: "event-detail-body", height: 44, width: 480 }, "button-group", ButtonGroup, {
+    buttons: [
+      { name: "accepted", caption: "수락" },
+      { name: "tentative", caption: "미정" },
+      { name: "declined", caption: "거절" },
+    ],
+    onClick: { ...CAL, action: "onRsvp" },
+  }));
+  program.addThing(control("detail-actions", { parent: "event-detail-body", height: 44, width: 480 }, "button-group", ButtonGroup, {
+    buttons: [
+      { name: "edit", caption: "수정" },
+      { name: "dup", caption: "복제" },
+      { name: "delete", caption: "삭제" },
+    ],
+    onClick: { ...CAL, action: "onDetailAction" },
+  }));
+
+  program.addThing({
+    id: "cal-drawer",
+    components: [
+      use("control", Control, { width: 390, height: 640, visible: false, className: "max-w-[100vw]" }),
+      use("form", Form, { caption: "캘린더 설정 / 미니월", borderStyle: "dialog", modal: true }),
+    ],
+  });
+  program.addThing(control("cal-drawer-body", { parent: "cal-drawer", align: "client" }, "panel", Panel, { layout: "stack", padding: 12, gap: 8, scroll: true }));
+  program.addThing(control("cal-search-mobile", { parent: "cal-drawer-body", height: 44, width: 340 }, "edit", Edit, { kind: "search", placeholder: "일정 검색", onChange: { ...CAL, action: "onCalSearch" }, onSubmit: { ...CAL, action: "onCalSearch" } }));
+
+  program.addThing({
+    id: "calendar",
+    components: [use("wok-calendar", WokCalendar)],
+  });
 }
 
 function addTasks(program: Program): void {

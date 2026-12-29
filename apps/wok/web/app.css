@@ -336,3 +336,59 @@ html[data-vp-breakpoint="sm"] .pc-modal-panel {
   min-width: 0;
   width: min(420px, 94vw);
 }
+
+[data-ui-id="page-calendar"],
+[data-ui-id="cal-view"],
+[data-ui-id="cal-toolbar"] {
+  overflow: hidden;
+  max-width: 100%;
+}
+
+[data-ui-id="cal-heading"] {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+[data-ui-id="cal-fab"] button {
+  border-radius: 999px;
+  min-height: 56px;
+  font-size: 28px;
+  box-shadow: var(--wok-shadow-lg);
+}
+
+[data-ui-id="event-editor-body"],
+[data-ui-id="event-detail-body"],
+[data-ui-id="cal-drawer-body"] {
+  overflow: auto;
+}
+
+[data-ui-id="event-editor-body"] > [data-ui-id],
+[data-ui-id="event-detail-body"] > [data-ui-id],
+[data-ui-id="cal-drawer-body"] > [data-ui-id] {
+  width: 100% !important;
+  max-width: 100% !important;
+  left: 0 !important;
+}
+
+[data-ui-id="event-editor"] .pc-form,
+[data-ui-id="event-detail"] .pc-form,
+[data-ui-id="cal-drawer"] .pc-form {
+  max-width: 100%;
+}
+
+[data-ui-id="detail-color"] {
+  border-radius: 99px;
+}
+
+html[data-vp-breakpoint="sm"] [data-ui-id="cal-toolbar"] .pc-buttons {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+}
+
+html[data-vp-breakpoint="sm"] [data-ui-id="event-editor"],
+html[data-vp-breakpoint="sm"] [data-ui-id="event-detail"],
+html[data-vp-breakpoint="sm"] [data-ui-id="cal-drawer"] {
+  left: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}

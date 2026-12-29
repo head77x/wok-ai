@@ -160,6 +160,97 @@ test("database-memory and storage-memory round-trip", async () => {
   assert.equal(read.entries?.find((entry) => entry.key === "file-n-spec")?.text, "스펙");
 });
 
+test("calendar CRUD, RSVP, recurrence, calendars, and personal privacy", async () => {
+  const { request, errors } = await startMemory();
+  const login = await request("POST", "/api/auth/login", { email: "jimin@hanbit.wok", password: "wok1234" });
+  const token = login.data.token as string;
+  const other = await request("POST", "/api/auth/login", { email: "seojun@hanbit.wok", password: "wok1234" });
+  const otherToken = other.data.token as string;
+
+  const listed = await request("GET", "/api/events", undefined, token);
+  assert.equal(listed.status, 200);
+  assert.ok(listed.data.events.some((event: { title: string }) => event.title === "제품 싱크"));
+  assert.ok(listed.data.events.some((event: { title: string }) => event.title === "집중 업무"));
+  assert.equal(listed.data.events.some((event: { title: string }) => event.title === "서준 개인 면담 준비"), false);
+
+  const otherListed = await request("GET", "/api/events", undefined, otherToken);
+  assert.ok(otherListed.data.events.some((event: { title: string }) => event.title === "서준 개인 면담 준비"));
+  assert.equal(otherListed.data.events.some((event: { title: string }) => event.title === "집중 업무"), false);
+
+  const created = await request("POST", "/api/events", {
+    title: "캘린더 패리티 점검",
+    start: "2026-12-29T13:00:00+09:00",
+    end: "2026-12-29T14:00:00+09:00",
+    allDay: false,
+    calendar: "team",
+    calendarId: "team",
+    color: "#0ea5e9",
+    recurrence: "weekly",
+    recurrenceUntil: "2027-03-31",
+    reminder: 10,
+    location: "3층 회의실",
+    videoLink: "https://meet.wok.ai/parity",
+    attendees: ["u-jimin", "u-seojun"],
+    busy: "busy",
+    visibility: "default",
+    description: "시작·종료·반복을 저장합니다.",
+  }, token);
+  assert.equal(created.status, 200);
+  assert.equal(created.data.event.title, "캘린더 패리티 점검");
+  assert.equal(created.data.event.start, "2026-12-29T13:00:00+09:00");
+  assert.equal(created.data.event.end, "2026-12-29T14:00:00+09:00");
+  assert.equal(created.data.event.allDay, false);
+  assert.equal(created.data.event.recurrence, "weekly");
+  assert.equal(created.data.event.location, "3층 회의실");
+  assert.equal(created.data.event.GSI2PK, "SEARCH");
+  const eventId = created.data.event.id as string;
+
+  const patched = await request("PATCH", `/api/events/${eventId}`, {
+    title: "캘린더 패리티 점검 수정",
+    start: "2026-12-29T15:00:00+09:00",
+    end: "2026-12-29T16:30:00+09:00",
+    allDay: false,
+    location: "온라인",
+    description: "수정된 설명",
+    recurrence: "weekdays",
+  }, token);
+  assert.equal(patched.status, 200);
+  assert.equal(patched.data.event.title, "캘린더 패리티 점검 수정");
+  assert.equal(patched.data.event.start, "2026-12-29T15:00:00+09:00");
+  assert.equal(patched.data.event.location, "온라인");
+  assert.equal(patched.data.event.recurrence, "weekdays");
+  assert.match(String(patched.data.event.searchBody), /수정된 설명/);
+
+  const forbidden = await request("PATCH", `/api/events/${eventId}`, { title: "가로채기" }, otherToken);
+  assert.equal(forbidden.status, 403);
+
+  for (const status of ["accepted", "tentative", "declined"] as const) {
+    const rsvp = await request("POST", `/api/events/${eventId}/rsvp`, { status }, otherToken);
+    assert.equal(rsvp.status, 200);
+    assert.equal(rsvp.data.event.rsvp["u-seojun"], status);
+  }
+
+  const calendars = await request("GET", "/api/calendars", undefined, token);
+  assert.ok(calendars.data.calendars.length >= 4);
+  const added = await request("POST", "/api/calendars", { name: "채용", color: "#8b5cf6" }, token);
+  assert.equal(added.status, 200);
+  assert.equal(added.data.calendar.name, "채용");
+  const hidden = await request("PATCH", `/api/calendars/${added.data.calendar.id}`, { visible: false }, token);
+  assert.equal(hidden.data.calendar.visible, false);
+
+  const search = await request("GET", "/api/search?q=패리티", undefined, token);
+  assert.ok(search.data.results.some((hit: { title: string }) => String(hit.title).includes("패리티")));
+
+  const removed = await request("DELETE", `/api/events/${eventId}`, undefined, token);
+  assert.equal(removed.status, 200);
+  const after = await request("GET", "/api/events", undefined, token);
+  assert.equal(after.data.events.some((event: { id: string }) => event.id === eventId), false);
+
+  const steal = await request("DELETE", "/api/events/ev-seojun-private", undefined, token);
+  assert.equal(steal.status, 403);
+  assert.deepEqual(errors, []);
+});
+
 test("http-lambda handle answers health without AWS", async () => {
   const answers: Received[] = [];
   const program = createWokServerProgram({

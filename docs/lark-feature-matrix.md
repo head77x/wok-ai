@@ -42,11 +42,12 @@ Components are Vibe Prefab catalog names. Wok.AI does not fork those components.
 | Base | Gallery / Gantt / dashboard | P2 | — | `grid`, `schedule-view` |
 | Base | Automations | P2 | — | `timer` |
 | Base | Linked records / lookup | P2 | — | `dataset` |
-| Calendar | Personal & team calendars | P1 | Calendar module | `schedule-view`, `calendar` |
-| Calendar | Day / Week / Month / Agenda | P1 | view switcher | `schedule-view` |
-| Calendar | Event CRUD | P1 | `/api/events` | `modal`, `date-picker` |
-| Calendar | Recurrence metadata | P1 | `recurrence` field | `database-*` |
-| Calendar | Attendees & RSVP | P1 | `/rsvp` | `button` |
+| Calendar | Personal & team calendars | P1 | `/api/calendars`, visibility toggles | `schedule-view`, `calendar` |
+| Calendar | Day / 3-day / Week / Month / Agenda | P1 | Korean toolbar, mobile 3-day default | `schedule-view` |
+| Calendar | Event CRUD | P1 | `/api/events` full fields | `form`, `date-picker` |
+| Calendar | Recurrence | P1 | daily/weekly/weekdays/monthly/yearly | `schedule-view` |
+| Calendar | Attendees & RSVP | P1 | `/rsvp` accepted/tentative/declined | `button-group` |
+| Calendar | Search & .ics export | P1 | in-module search, iCalendar download | `edit`, `file-download` |
 | Calendar | Meeting rooms | P2 | — | `combo-box` |
 | Calendar | Third-party calendar sync | P3 | — | `http-fetch` |
 | Tasks | My Tasks & lists | P1 | Tasks module | `grid`, `list-box` |

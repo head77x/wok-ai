@@ -49,6 +49,7 @@ export class WokShell extends Component {
   docx: Address = { thing: "docx", component: "docx-codec" };
   document: Address = { thing: "doc-editor", component: "document" };
   editor: Address = { thing: "doc-editor", component: "rich-text-editor" };
+  calendar: Address = { thing: "calendar", component: "wok-calendar" };
 
   token = "";
   module: ModuleId = "messenger";
@@ -77,7 +78,6 @@ export class WokShell extends Component {
   #messageId = "";
   #docId = "";
   #recordId = "";
-  #eventId = "";
   #taskId = "";
   #driveId = "n-root";
   #approvalId = "";
@@ -98,11 +98,11 @@ export class WokShell extends Component {
     if (this.#viewportTick % 20 === 0) this.#askViewport();
   }
 
-  onViewport(payload: { breakpoint?: string; width?: number }): void {
+  onViewport(payload: { breakpoint?: string; width?: number; height?: number }): void {
     const next = payload.breakpoint === "sm" || payload.breakpoint === "md" || payload.breakpoint === "lg" ? payload.breakpoint : (payload.width ?? 1280) < 768 ? "sm" : "lg";
-    if (next === this.breakpoint) return;
     this.breakpoint = next;
     this.#compact = next === "sm";
+    this.send(this.calendar, "setCompact", { compact: this.#compact, width: payload.width, height: payload.height });
     if (this.#loggedIn) this.#applyChrome();
   }
 
@@ -222,7 +222,7 @@ export class WokShell extends Component {
     if (this.module === "messenger") this.#api("POST", "channels", { name: "새 채널", type: "group", memberIds: this.#members.map((m) => m.id) }, "channel-created");
     else if (this.module === "docs") this.#api("POST", "docs", { title: "제목 없는 문서" }, "doc-created");
     else if (this.module === "tasks") this.#api("POST", "tasks", { title: "새 할 일" }, "task-created");
-    else if (this.module === "calendar") this.#openEvent();
+    else if (this.module === "calendar") this.send(this.calendar, "openNew", {});
     else if (this.module === "drive") this.#api("POST", "drive/folders", { name: "새 폴더", parentId: this.#driveId }, "drive-changed");
     else if (this.module === "approval") this.#api("POST", "approvals", { template: "일반 품의", title: "새 품의", body: "" }, "approval-changed");
     else if (this.module === "base") this.#api("POST", "tables/tbl-accounts/records", { values: { "f-name": "새 계정", "f-stage": "리드" } }, "base-changed");
@@ -409,51 +409,6 @@ export class WokShell extends Component {
     this.send({ thing: "record-modal", component: "modal" }, "close", {});
   }
 
-  onCalAction(payload: { name?: string }): void {
-    if (payload.name === "day" || payload.name === "week" || payload.name === "month" || payload.name === "agenda") {
-      this.send({ thing: "cal-view", component: "schedule-view" }, "setView", { view: payload.name });
-    }
-    if (payload.name === "today") this.send({ thing: "cal-view", component: "schedule-view" }, "today", {});
-    if (payload.name === "new") this.#openEvent();
-  }
-
-  onCalDate(payload: { date?: string }): void {
-    if (payload.date) this.send({ thing: "cal-view", component: "schedule-view" }, "setDate", { date: payload.date });
-  }
-
-  onCalSlot(payload: { start?: string; end?: string }): void {
-    this.#eventId = "";
-    this.send({ thing: "event-title", component: "edit" }, "setText", { text: "새 일정" });
-    this.send({ thing: "event-start", component: "date-picker" }, "setValue", { value: (payload.start ?? "").slice(0, 16) });
-    this.send({ thing: "event-end", component: "date-picker" }, "setValue", { value: (payload.end ?? "").slice(0, 16) });
-    this.send({ thing: "event-modal", component: "modal" }, "open", { title: "새 일정" });
-  }
-
-  onCalEvent(payload: { id?: string }): void {
-    const event = this.#events.find((item) => item.id === payload.id);
-    if (!event) return;
-    this.#eventId = event.id;
-    this.send({ thing: "event-title", component: "edit" }, "setText", { text: event.title });
-    this.send({ thing: "event-start", component: "date-picker" }, "setValue", { value: event.start.slice(0, 16) });
-    this.send({ thing: "event-end", component: "date-picker" }, "setValue", { value: event.end.slice(0, 16) });
-    this.send({ thing: "event-modal", component: "modal" }, "open", { title: event.title });
-  }
-
-  onSaveEvent(): void {
-    this.send({ thing: "event-title", component: "edit" }, "getText", { reply: this.replyTo("onEventTitle") });
-  }
-
-  onEventTitle(payload: { text?: string }): void {
-    const title = payload.text ?? "새 일정";
-    if (this.#eventId) this.#api("PATCH", `events/${this.#eventId}`, { title }, "events-reload");
-    else this.#api("POST", "events", { title, start: new Date().toISOString(), end: new Date(Date.now() + 3600000).toISOString() }, "events-reload");
-    this.send({ thing: "event-modal", component: "modal" }, "close", {});
-  }
-
-  onRsvp(): void {
-    if (this.#eventId) this.#api("POST", `events/${this.#eventId}/rsvp`, { status: "yes" }, "events-reload");
-    this.send({ thing: "event-modal", component: "modal" }, "close", {});
-  }
 
   onTaskTab(payload: { tabIndex?: number }): void {
     const board = (payload.tabIndex ?? 0) === 1;
@@ -633,14 +588,9 @@ export class WokShell extends Component {
       this.#renderBase(this.#records);
       return;
     }
-    if (kind === "events-reload") {
-      this.#api("GET", "events", undefined, "events");
-      this.send({ thing: "event-modal", component: "modal" }, "close", {});
-      return;
-    }
-    if (kind === "events") {
-      this.#events = Array.isArray(data.events) ? (data.events as EventItem[]) : [];
-      this.#renderCalendar();
+    if (kind === "events-reload" || kind === "events") {
+      this.#events = Array.isArray(data.events) ? (data.events as EventItem[]) : this.#events;
+      this.send(this.calendar, "setEvents", { events: this.#events });
       return;
     }
     if (kind === "tasks-reload" || kind === "task-created") {
@@ -738,6 +688,9 @@ export class WokShell extends Component {
     this.#docs = asList<Doc>(data.docs);
     this.#spaces = asList(data.spaces);
     this.#events = asList<EventItem>(data.events);
+    this.send(this.calendar, "setSession", { userId: this.#user?.id ?? "", members: this.#members });
+    this.send(this.calendar, "setCalendars", { calendars: asList(data.calendars) });
+    this.send(this.calendar, "setEvents", { events: this.#events });
     this.#tasks = asList<Task>(data.tasks);
     this.#drive = asList<DriveNode>(data.drive);
     this.#approvals = asList<Approval>(data.approvals);
@@ -750,7 +703,7 @@ export class WokShell extends Component {
     if (this.#user) {
       this.send({ thing: "me", component: "avatar" }, "setProps", { name: this.#user.name, presence: (this.#user.presence as "online") ?? "online" });
     }
-    this.#renderCalendar();
+    this.send(this.calendar, "setEvents", { events: this.#events });
     this.#renderTasks();
     this.#renderDrive();
     this.send({ thing: "approval-list", component: "list-box" }, "setItems", {
@@ -783,7 +736,7 @@ export class WokShell extends Component {
     if (module === "docs" && this.#docs[0] && !this.#docId) this.#loadDoc(this.#docs[0].id);
     if (module === "wiki") this.#renderWiki();
     if (module === "base") this.#renderBase(this.#records);
-    if (module === "calendar") this.#renderCalendar();
+    if (module === "calendar") this.send(this.calendar, "open", {});
     if (module === "tasks") this.#renderTasks();
     if (module === "drive") this.#renderDrive();
   }
@@ -888,16 +841,6 @@ export class WokShell extends Component {
     this.send({ thing: "record-modal", component: "modal" }, "open", { title: String(record.values["f-name"] ?? "레코드") });
   }
 
-  #renderCalendar(): void {
-    this.send({ thing: "cal-view", component: "schedule-view" }, "setEvents", {
-      events: this.#events.map((event) => ({ id: event.id, title: event.title, start: event.start, end: event.end, allDay: event.allDay })),
-    });
-  }
-
-  #openEvent(): void {
-    this.#eventId = "";
-    this.send({ thing: "event-modal", component: "modal" }, "open", { title: "새 일정" });
-  }
 
   #renderTasks(): void {
     this.send({ thing: "task-grid", component: "grid" }, "setRows", {
@@ -1002,9 +945,10 @@ export class WokShell extends Component {
     this.send({ thing: "mobile-list", component: "control" }, "setVisible", { visible: compact && !listPane });
     this.send({ thing: "msg-actions", component: "control" }, "setBounds", { height: compact ? 84 : 40 });
     this.send({ thing: "msg-thread", component: "control" }, "setVisible", { visible: !compact });
-    this.send({ thing: "sidebar", component: "control" }, "setVisible", { visible: !compact || listPane });
+    this.send({ thing: "sidebar", component: "control" }, "setVisible", { visible: (!compact || listPane) && this.module !== "calendar" });
+    this.send({ thing: "split", component: "control" }, "setVisible", { visible: !compact && this.module !== "calendar" });
     this.send({ thing: "workspace", component: "control" }, "setVisible", { visible: !compact || !listPane });
-    this.send({ thing: "cal-month", component: "control" }, "setVisible", { visible: !compact });
+    this.send(this.calendar, "setCompact", { compact });
     if (compact && listPane) {
       this.send({ thing: "sidebar", component: "control" }, "setAlign", { align: "client" });
     } else {

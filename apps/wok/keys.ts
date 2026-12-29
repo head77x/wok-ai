@@ -31,6 +31,7 @@ export const sk = {
   table: (id: string) => `TABLE#${id}`,
   record: (id: string) => `REC#${id}`,
   event: (id: string) => `EVENT#${id}`,
+  calendar: (id: string) => `CAL#${id}`,
   task: (id: string) => `TASK#${id}`,
   node: (id: string) => `NODE#${id}`,
   approval: (id: string) => `APPROVAL#${id}`,

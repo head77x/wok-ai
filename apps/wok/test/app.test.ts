@@ -7,6 +7,8 @@ import { use } from "vibe-prefab/framework/program.js";
 import { Probe, type Received } from "vibe-prefab/framework/testing.js";
 import { interfaces } from "vibe-prefab/interfaces/index.js";
 import { checkComponent, type ComponentManifest } from "vibe-prefab/schema.js";
+import { WokCalendar } from "../components/wok-calendar/index.js";
+import wokCalendarManifest from "../components/wok-calendar/component.json" with { type: "json" };
 import { WokShell } from "../components/wok-shell/index.js";
 import wokShellManifest from "../components/wok-shell/component.json" with { type: "json" };
 import { DatabaseMemory } from "vibe-prefab/components/database-memory/index.js";
@@ -21,6 +23,10 @@ const UI = { thing: "ui", component: "ui" };
 
 test("wok-shell matches its manifest", () => {
   assert.deepEqual(checkComponent(WokShell as ComponentClass, wokShellManifest as ComponentManifest, interfaces), []);
+});
+
+test("wok-calendar matches its manifest", () => {
+  assert.deepEqual(checkComponent(WokCalendar as ComponentClass, wokCalendarManifest as ComponentManifest, interfaces), []);
 });
 
 test("login opens the Korean workspace and messenger shows seed channels", async () => {
@@ -85,6 +91,24 @@ test("login opens the Korean workspace and messenger shows seed channels", async
   program.send({ thing: "shell", component: "wok-shell" }, "onNav", { name: "tasks" });
   await program.whenIdle();
   program.send({ thing: "shell", component: "wok-shell" }, "onNav", { name: "calendar" });
+  await program.whenIdle();
+  await program.whenIdle();
+  const calView = await ask("inspect", { id: "cal-view" });
+  const calText = JSON.stringify(calView.element ?? {});
+  assert.match(calText, /제품 싱크|연말 타운홀|디자인 리뷰|집중 업무/);
+  assert.doesNotMatch(calText, /dayweekmonthagenda/);
+  const heading = await ask("inspect", { id: "cal-heading" });
+  assert.match(heading.element?.text ?? "", /2026|캘린더|월/);
+  const views = await ask("inspect", { id: "cal-views" });
+  assert.match(JSON.stringify(views.element ?? {}), /일정/);
+  assert.match(JSON.stringify(views.element ?? {}), /3일/);
+  program.send({ thing: "calendar", component: "wok-calendar" }, "onNewEvent", {});
+  await program.whenIdle();
+  const editor = await ask("inspect", { id: "event-editor" });
+  assert.equal(editor.element?.layout?.visible, true);
+  const titleField = await ask("inspect", { id: "event-title" });
+  assert.match(JSON.stringify(titleField.element ?? {}), /제목/);
+  program.send({ thing: "event-editor", component: "form" }, "close", {});
   await program.whenIdle();
   program.send({ thing: "shell", component: "wok-shell" }, "onNav", { name: "approval" });
   await program.whenIdle();
