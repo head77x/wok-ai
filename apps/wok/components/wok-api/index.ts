@@ -16,7 +16,7 @@ import {
   TABLE,
   TENANT,
 } from "../../keys.js";
-import { DEMO_PASSWORD, SEED_USERS, seedFiles, seedItems } from "../../seed.js";
+import { DEMO_PASSWORD, SEED_USERS, seedFiles, seedItems, starterItems } from "../../seed.js";
 
 type Incoming = {
   sender: string;
@@ -185,6 +185,10 @@ export class WokApi extends Component {
       this.#login(job);
       return;
     }
+    if (req.method === "POST" && req.path === "/api/auth/onboard") {
+      this.#onboard(job);
+      return;
+    }
     const token = bearer(req.headers);
     if (!token) {
       this.#fail(job, 401, "로그인이 필요합니다.");
@@ -192,7 +196,6 @@ export class WokApi extends Component {
     }
     this.send(this.auth, "check", {
       token,
-      tenant: this.tenant,
       reply: this.replyTo("onJob", { jobId: req.id, step: "auth" }),
     });
   }
@@ -207,12 +210,54 @@ export class WokApi extends Component {
     }
     job.data.email = email;
     job.data.password = password;
-    this.send(this.database, "query", {
+    this.send(this.database, "get", {
       table: this.table,
-      partition: pk.tenant(this.tenant),
-      sort: "USER#",
-      sortOp: "begins_with",
-      reply: this.replyTo("onJob", { jobId: job.req.id, step: "login-users" }),
+      key: { PK: pk.global(), SK: sk.email(email) },
+      reply: this.replyTo("onJob", { jobId: job.req.id, step: "login-email" }),
+    });
+  }
+
+  #onboard(job: Job): void {
+    const body = parseBody(job.req.body);
+    const usageType = asString(body.usageType) === "personal" ? "personal" : asString(body.usageType) === "business" ? "business" : "";
+    const firstName = asString(body.firstName).trim();
+    const lastName = asString(body.lastName).trim();
+    const email = asString(body.email).trim().toLowerCase();
+    const password = asString(body.password);
+    const orgName = asString(body.orgName).trim();
+    const region = asString(body.region, "대한민국").trim() || "대한민국";
+    if (!usageType || !firstName || !lastName || !email || !password || !orgName || !region) {
+      this.#fail(job, 400, "필수 항목을 모두 입력하세요.");
+      return;
+    }
+    if (password.length < 6) {
+      this.#fail(job, 400, "비밀번호는 6자 이상이어야 합니다.");
+      return;
+    }
+    if (!email.includes("@")) {
+      this.#fail(job, 400, "올바른 이메일을 입력하세요.");
+      return;
+    }
+    job.data.onboard = {
+      usageType,
+      firstName,
+      lastName,
+      email,
+      password,
+      orgName,
+      region,
+      title: asString(body.title, usageType === "personal" ? "프리랜서 / 개인" : "대표 / 임원"),
+      phone: `${asString(body.countryCode, "+82")} ${asString(body.phone).trim()}`.trim(),
+      orgSize: asString(body.orgSize, usageType === "personal" ? "1명 (개인)" : "1–10명"),
+      industry: asString(body.industry, "기타"),
+      storageMode: asString(body.storageMode) === "byos" ? "byos" : "hosted",
+      marketingOptIn: asBoolean(body.marketingOptIn),
+    };
+    job.data.email = email;
+    this.send(this.database, "get", {
+      table: this.table,
+      key: { PK: pk.global(), SK: sk.email(email) },
+      reply: this.replyTo("onJob", { jobId: job.req.id, step: "onboard-email" }),
     });
   }
 
@@ -235,6 +280,40 @@ export class WokApi extends Component {
         email: asString(claims.email),
       };
       this.#route(job);
+      return;
+    }
+    if (step === "login-email") {
+      const index = payload.item ? asRecord(payload.item) : null;
+      if (index && asString(index.tenant) && asString(index.userId)) {
+        job.data.tenant = asString(index.tenant);
+        this.send(this.database, "get", {
+          table: this.table,
+          key: { PK: pk.tenant(asString(index.tenant)), SK: sk.user(asString(index.userId)) },
+          reply: this.replyTo("onJob", { jobId: job.req.id, step: "login-user" }),
+        });
+        return;
+      }
+      job.data.tenant = this.tenant;
+      this.send(this.database, "query", {
+        table: this.table,
+        partition: pk.tenant(this.tenant),
+        sort: "USER#",
+        sortOp: "begins_with",
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "login-users" }),
+      });
+      return;
+    }
+    if (step === "login-user") {
+      if (!payload.item) {
+        this.#fail(job, 401, "이메일 또는 비밀번호가 올바르지 않습니다.");
+        return;
+      }
+      job.data.user = payload.item;
+      this.send(this.auth, "verifyPassword", {
+        password: asString(job.data.password),
+        hash: asString(asRecord(payload.item).passwordHash),
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "login-verify" }),
+      });
       return;
     }
     if (step === "login-users") {
@@ -262,7 +341,8 @@ export class WokApi extends Component {
       this.send(this.auth, "sign", {
         claims: {
           sub: asString(user.id),
-          tenant: this.tenant,
+          tenant: asString(job.data.tenant, asString(user.tenant, this.tenant)),
+          role: asString(user.role, "member"),
           roles: [asString(user.role, "member")],
           name: asString(user.name),
           email: asString(user.email),
@@ -275,6 +355,111 @@ export class WokApi extends Component {
     if (step === "login-sign") {
       const user = publicUser(asRecord(job.data.user));
       this.#ok(job, { token: payload.token, user });
+      return;
+    }
+    if (step === "onboard-email") {
+      if (payload.item) {
+        this.#fail(job, 409, "이미 등록된 이메일입니다. 로그인해 주세요.");
+        return;
+      }
+      this.send(this.database, "query", {
+        table: this.table,
+        partition: pk.tenant(this.tenant),
+        sort: "USER#",
+        sortOp: "begins_with",
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "onboard-demo-users" }),
+      });
+      return;
+    }
+    if (step === "onboard-demo-users") {
+      const email = asString(job.data.email);
+      const taken = asItems(payload.items).some((item) => asString(item.email).toLowerCase() === email);
+      if (taken) {
+        this.#fail(job, 409, "이미 등록된 이메일입니다. 로그인해 주세요.");
+        return;
+      }
+      const onboard = asRecord(job.data.onboard);
+      const tenant = `org-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`;
+      const userId = newId("u");
+      job.data.tenant = tenant;
+      job.data.userId = userId;
+      job.data.workspace = {
+        tenant,
+        usageType: asString(onboard.usageType),
+        orgName: asString(onboard.orgName),
+        orgSize: asString(onboard.orgSize),
+        industry: asString(onboard.industry),
+        region: asString(onboard.region),
+        storageMode: asString(onboard.storageMode, "hosted"),
+        plan: "free",
+        name: asString(onboard.orgName),
+      };
+      this.send(this.auth, "hashPassword", {
+        password: asString(onboard.password),
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "onboard-hash" }),
+      });
+      return;
+    }
+    if (step === "onboard-hash") {
+      const onboard = asRecord(job.data.onboard);
+      const tenant = asString(job.data.tenant);
+      const userId = asString(job.data.userId);
+      const firstName = asString(onboard.firstName);
+      const lastName = asString(onboard.lastName);
+      const name = `${lastName}${firstName}`.trim() || `${firstName} ${lastName}`.trim();
+      const createdAt = nowIso();
+      const user = {
+        id: userId,
+        email: asString(onboard.email),
+        firstName,
+        lastName,
+        name,
+        title: asString(onboard.title),
+        phone: asString(onboard.phone),
+        passwordHash: asString(payload.hash),
+      };
+      job.data.user = { ...user, role: "admin", deptId: "d-root", presence: "online", tenant };
+      const puts = starterItems({
+        tenant,
+        usageType: asString(onboard.usageType) === "personal" ? "personal" : "business",
+        orgName: asString(onboard.orgName),
+        orgSize: asString(onboard.orgSize),
+        industry: asString(onboard.industry),
+        region: asString(onboard.region),
+        storageMode: asString(onboard.storageMode) === "byos" ? "byos" : "hosted",
+        marketingOptIn: asBoolean(onboard.marketingOptIn),
+        createdAt,
+        user,
+      });
+      this.send(this.database, "batchWrite", {
+        table: this.table,
+        puts,
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "onboard-write" }),
+      });
+      return;
+    }
+    if (step === "onboard-write") {
+      const user = asRecord(job.data.user);
+      this.send(this.auth, "sign", {
+        claims: {
+          sub: asString(user.id),
+          tenant: asString(job.data.tenant),
+          role: "admin",
+          roles: ["admin"],
+          name: asString(user.name),
+          email: asString(user.email),
+        },
+        expiresIn: 86400,
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "onboard-sign" }),
+      });
+      return;
+    }
+    if (step === "onboard-sign") {
+      this.#ok(job, {
+        token: payload.token,
+        user: publicUser(asRecord(job.data.user)),
+        workspace: job.data.workspace,
+      }, 201);
       return;
     }
     this.#routeStep(job, step, payload);
@@ -381,7 +566,8 @@ export class WokApi extends Component {
       return;
     }
     if (step === "scan-search") {
-      const items = asItems(payload.items).filter((item) => asString(item.searchTitle) || asString(item.searchBody)).filter((item) => item.kind !== "event" || canSeeEvent(item, job.session?.userId ?? ""));
+      const tenant = this.#tenant(job);
+      const items = asItems(payload.items).filter((item) => asString(item.tenant, tenant) === tenant).filter((item) => asString(item.searchTitle) || asString(item.searchBody)).filter((item) => item.kind !== "event" || canSeeEvent(item, job.session?.userId ?? ""));
       this.send(this.search, "search", {
         items: items.map((item) => ({
           ...item,
@@ -397,8 +583,15 @@ export class WokApi extends Component {
       return;
     }
     if (step === "bootstrap") {
-      const items = asItems(payload.items).map(stripPrivate);
+      const tenant = this.#tenant(job);
+      const items = asItems(payload.items)
+        .filter((item) => asString(item.tenant, tenant) === tenant && item.kind !== "email-index")
+        .map(stripPrivate);
+      const workspace = items.find((item) => item.kind === "workspace")
+        ?? items.find((item) => item.kind === "tenant")
+        ?? { name: tenant, orgName: tenant, plan: "free", storageMode: "hosted", tenant };
       this.#ok(job, {
+        workspace,
         me: items.find((item) => item.kind === "user" && item.id === job.session?.userId) ?? null,
         members: items.filter((item) => item.kind === "user"),
         departments: items.filter((item) => item.kind === "dept"),
@@ -420,7 +613,8 @@ export class WokApi extends Component {
       return;
     }
     if (step === "scan-message") {
-      const found = asItems(payload.items).find((item) => item.kind === "message" && item.id === job.data.messageId);
+      const tenant = this.#tenant(job);
+      const found = asItems(payload.items).find((item) => item.kind === "message" && item.id === job.data.messageId && asString(item.tenant, tenant) === tenant);
       if (!found) {
         this.#fail(job, 404, "메시지를 찾지 못했습니다.");
         return;
@@ -446,7 +640,7 @@ export class WokApi extends Component {
         tree: (doc.tree as DatabaseItem) ?? {},
         createdAt,
         authorId: job.session?.userId ?? "",
-        tenant: this.tenant,
+        tenant: this.#tenant(job),
       };
       this.#put(job, version, { version });
       return;
@@ -496,7 +690,7 @@ export class WokApi extends Component {
       job.data.result = { ok: true };
       this.send(this.database, "delete", {
         table: this.table,
-        key: { PK: pk.tenant(this.tenant), SK: sk.event(asString(current.id)) },
+        key: { PK: pk.tenant(this.#tenant(job)), SK: sk.event(asString(current.id)) },
         reply: this.replyTo("onJob", { jobId: job.req.id, step: "put-ok" }),
       });
       return;
@@ -560,7 +754,8 @@ export class WokApi extends Component {
       return;
     }
     if (step === "messages") {
-      const items = asItems(payload.items).filter((item) => asString(item.kind) === "message" && !item.deleted);
+      const tenant = this.#tenant(job);
+      const items = asItems(payload.items).filter((item) => asString(item.kind) === "message" && !item.deleted && asString(item.tenant, tenant) === tenant);
       this.#ok(job, { messages: items });
       return;
     }
@@ -707,7 +902,7 @@ export class WokApi extends Component {
   #getMe(job: Job): void {
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: sk.user(job.session?.userId ?? "") },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: sk.user(job.session?.userId ?? "") },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "me" }),
     });
   }
@@ -732,7 +927,7 @@ export class WokApi extends Component {
     if (listKey === "bootstrap") return;
     this.send(this.database, "query", {
       table: this.table,
-      partition: pk.tenant(this.tenant),
+      partition: pk.tenant(this.#tenant(job)),
       sort: prefix,
       sortOp: "begins_with",
       reply: this.replyTo("onJob", { jobId: job.req.id, step: listKey === "bootstrap" ? "bootstrap" : "list" }),
@@ -745,7 +940,7 @@ export class WokApi extends Component {
     const memberIds = Array.isArray(body.memberIds) ? body.memberIds.map(String) : [job.session?.userId ?? ""];
     if (job.session?.userId && !memberIds.includes(job.session.userId)) memberIds.push(job.session.userId);
     const channel: DatabaseItem = {
-      PK: pk.tenant(this.tenant),
+      PK: pk.tenant(this.#tenant(job)),
       SK: sk.channel(id),
       kind: "channel",
       id,
@@ -753,13 +948,13 @@ export class WokApi extends Component {
       type: asString(body.type, "group"),
       topic: asString(body.topic),
       memberIds,
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
       searchTitle: asString(body.name, "새 채널"),
       searchBody: asString(body.topic),
     };
     const puts: DatabaseItem[] = [channel];
     for (const userId of memberIds) {
-      puts.push({ PK: pk.channel(id), SK: sk.member(userId), kind: "member", channelId: id, userId, tenant: this.tenant });
+      puts.push({ PK: pk.channel(id), SK: sk.member(userId), kind: "member", channelId: id, userId, tenant: this.#tenant(job) });
     }
     job.data.result = { channel };
     this.send(this.database, "batchWrite", { table: this.table, puts, reply: this.replyTo("onJob", { jobId: job.req.id, step: "put-ok" }) });
@@ -800,7 +995,7 @@ export class WokApi extends Component {
       pinned: false,
       urgent: asBoolean(body.urgent),
       attachments: Array.isArray(body.attachments) ? (body.attachments as DatabaseItem[]) : [],
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
       searchTitle: text.slice(0, 40),
       searchBody: text,
     };
@@ -893,7 +1088,7 @@ export class WokApi extends Component {
     if (action === "task") {
       const id = newId("t");
       const task: DatabaseItem = {
-        PK: pk.tenant(this.tenant),
+        PK: pk.tenant(this.#tenant(job)),
         SK: sk.task(id),
         kind: "task",
         id,
@@ -905,7 +1100,7 @@ export class WokApi extends Component {
         priority: message.urgent ? "high" : "medium",
         parentId: "",
         description: asString(message.text),
-        tenant: this.tenant,
+        tenant: this.#tenant(job),
         searchTitle: asString(message.text).slice(0, 80),
         searchBody: asString(message.text),
       };
@@ -921,7 +1116,7 @@ export class WokApi extends Component {
       channelId,
       userId: job.session?.userId ?? "",
       at: nowIso(),
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
     };
     this.#put(job, item, { ok: true });
   }
@@ -932,7 +1127,7 @@ export class WokApi extends Component {
     const title = asString(body.title, "제목 없는 문서");
     const tree = (body.tree as DatabaseItem) ?? emptyDoc(title);
     const doc: DatabaseItem = {
-      PK: pk.tenant(this.tenant),
+      PK: pk.tenant(this.#tenant(job)),
       SK: sk.doc(id),
       kind: "doc",
       id,
@@ -942,7 +1137,7 @@ export class WokApi extends Component {
       tree,
       wikiSpaceId: asString(body.wikiSpaceId),
       parentId: asString(body.parentId),
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
       searchTitle: title,
       searchBody: title,
     };
@@ -953,7 +1148,7 @@ export class WokApi extends Component {
     job.data.docId = docId;
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: sk.doc(docId) },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: sk.doc(docId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "doc" }),
     });
   }
@@ -970,7 +1165,7 @@ export class WokApi extends Component {
     if (!asString(body.title)) delete (job.data.patch as Record<string, unknown>).title;
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: sk.doc(docId) },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: sk.doc(docId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "load-then-put" }),
     });
     job.data.result = { ok: true };
@@ -999,7 +1194,7 @@ export class WokApi extends Component {
       authorId: job.session?.userId ?? "",
       text: asString(body.text),
       createdAt: nowIso(),
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
     };
     this.#put(job, comment, { comment });
   }
@@ -1009,7 +1204,7 @@ export class WokApi extends Component {
     job.data.messageAction = "snapshot";
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: sk.doc(docId) },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: sk.doc(docId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "snapshot-load" }),
     });
   }
@@ -1051,7 +1246,7 @@ export class WokApi extends Component {
       id,
       tableId,
       values: values as DatabaseItem,
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
       searchTitle: asString(values["f-name"], id),
       searchBody: JSON.stringify(values),
     };
@@ -1073,7 +1268,7 @@ export class WokApi extends Component {
   #listEvents(job: Job): void {
     this.send(this.database, "query", {
       table: this.table,
-      partition: pk.tenant(this.tenant),
+      partition: pk.tenant(this.#tenant(job)),
       sort: "EVENT#",
       sortOp: "begins_with",
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "event-list" }),
@@ -1083,7 +1278,7 @@ export class WokApi extends Component {
   #getEvent(job: Job, eventId: string): void {
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: sk.event(eventId) },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: sk.event(eventId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "event-get" }),
     });
   }
@@ -1092,12 +1287,12 @@ export class WokApi extends Component {
     const body = parseBody(job.req.body);
     const id = newId("ev");
     const event = mergeEvent({
-      PK: pk.tenant(this.tenant),
+      PK: pk.tenant(this.#tenant(job)),
       SK: sk.event(id),
       kind: "event",
       id,
       ownerId: job.session?.userId ?? "",
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
       rsvp: { [job.session?.userId ?? ""]: "accepted" },
       ...gsiSearch("event", id),
     }, body, job.session?.userId ?? "");
@@ -1108,7 +1303,7 @@ export class WokApi extends Component {
     job.data.patch = parseBody(job.req.body);
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: sk.event(eventId) },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: sk.event(eventId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "event-patch-load" }),
     });
   }
@@ -1116,7 +1311,7 @@ export class WokApi extends Component {
   #deleteEvent(job: Job, eventId: string): void {
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: sk.event(eventId) },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: sk.event(eventId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "event-delete-load" }),
     });
   }
@@ -1125,7 +1320,7 @@ export class WokApi extends Component {
     const body = parseBody(job.req.body);
     const id = asString(body.id, newId("cal"));
     const calendar: DatabaseItem = {
-      PK: pk.tenant(this.tenant),
+      PK: pk.tenant(this.#tenant(job)),
       SK: sk.calendar(id),
       kind: "calendar",
       id,
@@ -1133,7 +1328,7 @@ export class WokApi extends Component {
       color: asString(body.color, "#3370ff"),
       ownerId: job.session?.userId ?? "",
       visible: body.visible !== false,
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
       ...gsiSearch("calendar", id),
       searchTitle: asString(body.name, "새 캘린더"),
       searchBody: asString(body.name, "새 캘린더"),
@@ -1150,7 +1345,7 @@ export class WokApi extends Component {
     job.data.patch = patch;
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: sk.calendar(calendarId) },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: sk.calendar(calendarId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "calendar-patch-load" }),
     });
   }
@@ -1158,7 +1353,7 @@ export class WokApi extends Component {
   #deletePrefixed(job: Job, prefix: string, id: string): void {
     this.send(this.database, "delete", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: `${prefix}${id}` },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: `${prefix}${id}` },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "put-ok" }),
     });
     job.data.result = { ok: true };
@@ -1169,7 +1364,7 @@ export class WokApi extends Component {
     job.data.rsvp = asString(parseBody(job.req.body).status, "accepted");
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: sk.event(eventId) },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: sk.event(eventId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "rsvp-load" }),
     });
   }
@@ -1178,7 +1373,7 @@ export class WokApi extends Component {
     const body = parseBody(job.req.body);
     const id = newId("t");
     const task: DatabaseItem = {
-      PK: pk.tenant(this.tenant),
+      PK: pk.tenant(this.#tenant(job)),
       SK: sk.task(id),
       kind: "task",
       id,
@@ -1190,7 +1385,7 @@ export class WokApi extends Component {
       priority: asString(body.priority, "medium"),
       parentId: asString(body.parentId),
       description: asString(body.description),
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
       searchTitle: asString(body.title, "새 할 일"),
       searchBody: asString(body.description),
     };
@@ -1202,7 +1397,7 @@ export class WokApi extends Component {
     job.data.result = { ok: true };
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: sk.task(taskId) },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: sk.task(taskId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "load-then-put" }),
     });
   }
@@ -1210,7 +1405,7 @@ export class WokApi extends Component {
   #listDrive(job: Job): void {
     this.send(this.database, "query", {
       table: this.table,
-      partition: pk.drive(this.tenant),
+      partition: pk.drive(this.#tenant(job)),
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "drive" }),
     });
   }
@@ -1219,7 +1414,7 @@ export class WokApi extends Component {
     const body = parseBody(job.req.body);
     const id = newId("n");
     const node: DatabaseItem = {
-      PK: pk.drive(this.tenant),
+      PK: pk.drive(this.#tenant(job)),
       SK: sk.node(id),
       kind: "drive",
       id,
@@ -1232,7 +1427,7 @@ export class WokApi extends Component {
       trashed: false,
       ownerId: job.session?.userId ?? "",
       shareToken: "",
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
       searchTitle: asString(body.name, "새 폴더"),
       searchBody: asString(body.name),
     };
@@ -1246,7 +1441,7 @@ export class WokApi extends Component {
     const text = asString(body.text, asString(body.content));
     const key = storageKey(id);
     const node: DatabaseItem = {
-      PK: pk.drive(this.tenant),
+      PK: pk.drive(this.#tenant(job)),
       SK: sk.node(id),
       kind: "drive",
       id,
@@ -1260,7 +1455,7 @@ export class WokApi extends Component {
       ownerId: job.session?.userId ?? "",
       storageKey: key,
       shareToken: `share-${id}`,
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
       searchTitle: name,
       searchBody: name,
     };
@@ -1273,7 +1468,7 @@ export class WokApi extends Component {
     job.data.result = { ok: true };
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.drive(this.tenant), SK: sk.node(nodeId) },
+      key: { PK: pk.drive(this.#tenant(job)), SK: sk.node(nodeId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "load-then-put" }),
     });
   }
@@ -1282,7 +1477,7 @@ export class WokApi extends Component {
     job.data.driveAction = "download";
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.drive(this.tenant), SK: sk.node(nodeId) },
+      key: { PK: pk.drive(this.#tenant(job)), SK: sk.node(nodeId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "drive-get" }),
     });
   }
@@ -1291,7 +1486,7 @@ export class WokApi extends Component {
     job.data.driveAction = "star";
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.drive(this.tenant), SK: sk.node(nodeId) },
+      key: { PK: pk.drive(this.#tenant(job)), SK: sk.node(nodeId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "drive-get" }),
     });
   }
@@ -1300,7 +1495,7 @@ export class WokApi extends Component {
     job.data.driveAction = trashed ? "trash" : "restore";
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.drive(this.tenant), SK: sk.node(nodeId) },
+      key: { PK: pk.drive(this.#tenant(job)), SK: sk.node(nodeId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "drive-get" }),
     });
   }
@@ -1318,7 +1513,7 @@ export class WokApi extends Component {
     const id = newId("ap");
     const template = asString(body.template, "일반 품의");
     const approval: DatabaseItem = {
-      PK: pk.tenant(this.tenant),
+      PK: pk.tenant(this.#tenant(job)),
       SK: sk.approval(id),
       kind: "approval",
       id,
@@ -1331,7 +1526,7 @@ export class WokApi extends Component {
       steps: [{ role: "manager", userId: asString(body.approverId, "u-jimin"), status: "pending", comment: "" }],
       trail: [{ at: nowIso(), userId: job.session?.userId ?? "", action: "submit", comment: asString(body.body) }],
       createdAt: nowIso(),
-      tenant: this.tenant,
+      tenant: this.#tenant(job),
       searchTitle: asString(body.title, template),
       searchBody: asString(body.body),
     };
@@ -1342,7 +1537,7 @@ export class WokApi extends Component {
     job.data.oneKey = key;
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: `${prefix}${id}` },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: `${prefix}${id}` },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: key === "approval" ? "approval" : "get-one" }),
     });
   }
@@ -1351,7 +1546,7 @@ export class WokApi extends Component {
     job.data.approvalAction = action;
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.tenant(this.tenant), SK: sk.approval(approvalId) },
+      key: { PK: pk.tenant(this.#tenant(job)), SK: sk.approval(approvalId) },
       reply: this.replyTo("onJob", { jobId: job.req.id, step: "approval-act" }),
     });
   }
@@ -1394,9 +1589,13 @@ export class WokApi extends Component {
     });
   }
 
-  #ok(job: Job, body: unknown): void {
+  #tenant(job: Job): string {
+    return job.session?.tenant || asString(job.data.tenant, this.tenant);
+  }
+
+  #ok(job: Job, body: unknown, status = 200): void {
     this.#jobs.delete(job.req.id);
-    this.#answer(job.req.sender, job.req.id, 200, body);
+    this.#answer(job.req.sender, job.req.id, status, body);
   }
 
   #fail(job: Job, status: number, error: string): void {

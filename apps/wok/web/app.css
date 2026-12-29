@@ -34,6 +34,28 @@
   --vp-radius-sm: 8px;
 }
 
+@media (prefers-color-scheme: dark) {
+  html:not([data-pc-scheme="light"]) {
+    --wok-bg: #17181c;
+    --wok-surface: #1f2329;
+    --wok-surface-muted: #2b2f36;
+    --wok-border: rgba(255, 255, 255, 0.1);
+    --wok-text: #f5f6f7;
+    --wok-muted: #8f959e;
+    --wok-accent-soft: rgba(51, 112, 255, 0.22);
+    --wok-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    --wok-shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.45);
+    --vp-bg: var(--wok-bg);
+    --vp-surface: var(--wok-surface);
+    --vp-surface-muted: var(--wok-surface-muted);
+    --vp-border: var(--wok-border);
+    --vp-text: var(--wok-text);
+    --vp-text-muted: var(--wok-muted);
+    --vp-select: var(--wok-accent-soft);
+    color-scheme: dark;
+  }
+}
+
 html[data-pc-scheme="dark"],
 [data-ui-id="app"].wok-dark {
   --wok-bg: #17181c;
@@ -98,17 +120,116 @@ body {
   color: var(--wok-text);
 }
 
-[data-ui-id="login"] {
+[data-ui-id="login"],
+[data-ui-id="onboard"] {
   background:
     radial-gradient(1200px 480px at 50% -10%, rgba(51, 112, 255, 0.16), transparent 60%),
     linear-gradient(180deg, #eef3ff 0%, var(--wok-bg) 46%);
 }
 
-[data-ui-id="login-card"] {
+[data-ui-id="login-card"],
+[data-ui-id="onboard-card"],
+[data-ui-id="onboard-step1"],
+[data-ui-id="onboard-step2"] {
   background: var(--wok-surface);
   border: 1px solid var(--wok-border);
   border-radius: 16px;
   box-shadow: var(--wok-shadow-lg);
+}
+
+[data-ui-id="onboard-step1"],
+[data-ui-id="onboard-step2"] {
+  box-shadow: none;
+  border: 0;
+  overflow: auto;
+}
+
+[data-ui-id="onboard-brand"] {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  color: var(--wok-accent);
+}
+
+[data-ui-id="onboard-title"],
+[data-ui-id="onboard-step2-title"] {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  color: var(--wok-text);
+}
+
+[data-ui-id="onboard-sub"],
+[data-ui-id="onboard-usage-biz-desc"],
+[data-ui-id="onboard-usage-personal-desc"] {
+  color: var(--wok-muted);
+}
+
+[data-ui-id="onboard-price"],
+[data-ui-id="onboard-price2"] {
+  background: var(--wok-surface-muted);
+  border: 1px solid var(--wok-border);
+  border-radius: 12px;
+  padding: 14px 14px;
+  color: var(--wok-text);
+  font-size: 13px;
+  line-height: 1.55;
+  height: auto !important;
+  min-height: 0;
+  align-items: flex-start;
+  justify-content: flex-start;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+[data-ui-id="onboard-price"] {
+  min-height: 148px;
+}
+
+[data-ui-id="onboard-choice"] button {
+  width: 100%;
+  min-height: 80px;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--wok-border);
+  background: var(--wok-surface);
+  color: var(--wok-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+[data-ui-id="onboard-choice"].is-selected button,
+[data-ui-id="onboard-choice"] button[aria-pressed="true"] {
+  border-color: var(--wok-accent);
+  box-shadow: 0 0 0 3px var(--wok-accent-soft);
+  background: var(--wok-accent-soft);
+}
+
+[data-ui-id="onboard-start"]:disabled,
+[data-ui-id="onboard-start"][disabled] {
+  background: #c9cdd4 !important;
+  color: #fff !important;
+  opacity: 1;
+  box-shadow: none;
+}
+
+[data-ui-id="onboard-profile-label"],
+[data-ui-id="onboard-org-label"] {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+[data-ui-id="side-workspace"] {
+  color: var(--wok-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+[data-ui-id="onboard-marketing"] {
+  font-size: 12px;
+  color: var(--wok-muted);
 }
 
 [data-ui-id="login-brand"] {
@@ -297,6 +418,34 @@ html[data-vp-breakpoint="sm"] [data-ui-id="login-card"] > [data-ui-id] {
   width: 100% !important;
   max-width: 100% !important;
   left: 0 !important;
+}
+
+html[data-vp-breakpoint="sm"] [data-ui-id="onboard-card"] {
+  width: calc(100vw - 16px) !important;
+  height: calc(100dvh - 16px) !important;
+  left: 8px !important;
+  top: 8px !important;
+}
+
+html[data-vp-breakpoint="sm"] [data-ui-id="onboard-step1"] > [data-ui-id],
+html[data-vp-breakpoint="sm"] [data-ui-id="onboard-step2"] > [data-ui-id],
+[data-ui-id="onboard-step1"] > [data-ui-id],
+[data-ui-id="onboard-step2"] > [data-ui-id] {
+  width: 100% !important;
+  max-width: 100% !important;
+  left: 0 !important;
+}
+
+[data-ui-id="onboard-name-row"] > [data-ui-id],
+[data-ui-id="onboard-phone-row"] > [data-ui-id] {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+html[data-vp-breakpoint="lg"] [data-ui-id="onboard-card"],
+html[data-vp-breakpoint="md"] [data-ui-id="onboard-card"] {
+  width: min(560px, calc(100vw - 48px)) !important;
+  height: min(860px, calc(100dvh - 32px)) !important;
 }
 
 [data-ui-id="mobile-tabs"] .pc-buttons,

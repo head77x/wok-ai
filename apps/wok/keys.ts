@@ -2,9 +2,11 @@
 
 export const TABLE = "main";
 export const TENANT = "hanbit";
+export const GLOBAL = "GLOBAL";
 
 export const pk = {
   tenant: (tenant = TENANT) => `TENANT#${tenant}`,
+  global: () => GLOBAL,
   channel: (id: string) => `CHANNEL#${id}`,
   doc: (id: string) => `DOC#${id}`,
   wiki: (id: string) => `WIKI#${id}`,
@@ -17,6 +19,8 @@ export const pk = {
 
 export const sk = {
   meta: "META",
+  workspace: "WORKSPACE#META",
+  email: (email: string) => `EMAIL#${email.trim().toLowerCase()}`,
   user: (id: string) => `USER#${id}`,
   dept: (id: string) => `DEPT#${id}`,
   channel: (id: string) => `CHANNEL#${id}`,

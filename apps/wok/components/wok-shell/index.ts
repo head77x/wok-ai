@@ -87,9 +87,20 @@ export class WokShell extends Component {
   #mobilePane: "list" | "detail" = "detail";
   #viewportTick = 0;
   #loggedIn = false;
+  #usageType: "" | "business" | "personal" = "";
+  #jobTitle = "대표 / 임원";
+  #orgSize = "1–10명";
+  #industry = "IT / 소프트웨어";
+  #region = "대한민국";
+  #countryCode = "+82";
+  #storageMode: "hosted" | "byos" = "hosted";
+  #marketingOptIn = false;
+  #workspaceName = "한빛테크";
+  #planBadge = "무료";
+  #onboardDraft: Record<string, string> = {};
 
   start(): void {
-    this.#showLogin(true);
+    this.#showOnboard();
     this.#askViewport();
   }
 
@@ -108,6 +119,132 @@ export class WokShell extends Component {
 
   onLogin(): void {
     this.send({ thing: "login-email", component: "edit" }, "getText", { reply: this.replyTo("onEmail") });
+  }
+
+  onShowLogin(): void {
+    this.#showLogin(true);
+  }
+
+  onShowOnboard(): void {
+    this.#showOnboard();
+  }
+
+  onDemo(): void {
+    this.#api("POST", "auth/login", { email: "jimin@hanbit.wok", password: "wok1234" }, "login");
+  }
+
+  onPickBusiness(): void {
+    this.#setUsage("business");
+  }
+
+  onPickPersonal(): void {
+    this.#setUsage("personal");
+  }
+
+  onOnboardStart(): void {
+    if (!this.#usageType) {
+      this.#toast("사용 용도를 선택하세요.");
+      return;
+    }
+    this.#prepareStep2();
+    this.send({ thing: "onboard-card", component: "panel" }, "setActiveCard", { index: 1 });
+  }
+
+  onOnboardBack(): void {
+    this.send({ thing: "onboard-card", component: "panel" }, "setActiveCard", { index: 0 });
+  }
+
+  onJobPick(payload: { text?: string }): void {
+    this.#jobTitle = payload.text || this.#jobTitle;
+  }
+
+  onSizePick(payload: { text?: string }): void {
+    this.#orgSize = payload.text || this.#orgSize;
+  }
+
+  onIndustryPick(payload: { text?: string }): void {
+    this.#industry = payload.text || this.#industry;
+  }
+
+  onRegionPick(payload: { text?: string }): void {
+    this.#region = payload.text || this.#region;
+  }
+
+  onCountryPick(payload: { text?: string }): void {
+    this.#countryCode = payload.text || this.#countryCode;
+  }
+
+  onStoragePick(payload: { itemIndex?: number }): void {
+    this.#storageMode = (payload.itemIndex ?? 0) === 1 ? "byos" : "hosted";
+  }
+
+  onMarketing(payload: { checked?: boolean }): void {
+    this.#marketingOptIn = Boolean(payload.checked);
+  }
+
+  onOnboardSubmit(): void {
+    this.send({ thing: "onboard-first", component: "edit" }, "getText", { reply: this.replyTo("onOnboardFirst") });
+  }
+
+  onOnboardFirst(payload: { text?: string }): void {
+    this.#onboardDraft.firstName = (payload.text ?? "").trim();
+    this.send({ thing: "onboard-last", component: "edit" }, "getText", { reply: this.replyTo("onOnboardLast") });
+  }
+
+  onOnboardLast(payload: { text?: string }): void {
+    this.#onboardDraft.lastName = (payload.text ?? "").trim();
+    this.send({ thing: "onboard-email", component: "edit" }, "getText", { reply: this.replyTo("onOnboardEmail") });
+  }
+
+  onOnboardEmail(payload: { text?: string }): void {
+    this.#onboardDraft.email = (payload.text ?? "").trim();
+    this.send({ thing: "onboard-password", component: "edit" }, "getText", { reply: this.replyTo("onOnboardPassword") });
+  }
+
+  onOnboardPassword(payload: { text?: string }): void {
+    this.#onboardDraft.password = payload.text ?? "";
+    this.send({ thing: "onboard-org", component: "edit" }, "getText", { reply: this.replyTo("onOnboardOrg") });
+  }
+
+  onOnboardOrg(payload: { text?: string }): void {
+    this.#onboardDraft.orgName = (payload.text ?? "").trim();
+    this.send({ thing: "onboard-phone", component: "edit" }, "getText", { reply: this.replyTo("onOnboardPhone") });
+  }
+
+  onOnboardPhone(payload: { text?: string }): void {
+    const firstName = this.#onboardDraft.firstName ?? "";
+    const lastName = this.#onboardDraft.lastName ?? "";
+    const email = this.#onboardDraft.email ?? "";
+    const password = this.#onboardDraft.password ?? "";
+    const orgName = this.#onboardDraft.orgName ?? "";
+    if (!this.#usageType || !firstName || !lastName || !email || !password || !orgName) {
+      this.#toast("필수 항목을 모두 입력하세요.");
+      return;
+    }
+    if (password.length < 6) {
+      this.#toast("비밀번호는 6자 이상이어야 합니다.");
+      return;
+    }
+    this.#api("POST", "auth/onboard", {
+      usageType: this.#usageType,
+      firstName,
+      lastName,
+      title: this.#jobTitle,
+      email,
+      password,
+      orgName,
+      countryCode: this.#countryCode,
+      phone: (payload.text ?? "").trim(),
+      orgSize: this.#orgSize,
+      industry: this.#industry,
+      region: this.#region,
+      storageMode: this.#storageMode,
+      marketingOptIn: this.#marketingOptIn,
+    }, "login");
+  }
+
+  onLogout(): void {
+    this.#logout();
   }
 
   onEmail(payload: { text?: string }): void {
@@ -160,11 +297,15 @@ export class WokShell extends Component {
   }
 
   onMorePick(payload: { itemIndex?: number }): void {
-    const captions = ["위키", "베이스", "드라이브", "승인", "조직도", "메일", "회의록", "OKR", "설문", "워크플레이스"];
+    const captions = ["위키", "베이스", "드라이브", "승인", "조직도", "메일", "회의록", "OKR", "설문", "워크플레이스", "로그아웃"];
     const ids: ModuleId[] = ["wiki", "base", "drive", "approval", "contacts", "mail", "minutes", "okr", "forms", "workplace"];
     const index = payload.itemIndex ?? captions.indexOf("");
-    const module = ids[index];
     this.send({ thing: "more-modal", component: "modal" }, "close", {});
+    if (index === captions.length - 1) {
+      this.#logout();
+      return;
+    }
+    const module = ids[index];
     if (module) {
       this.#mobilePane = "detail";
       this.#open(module);
@@ -521,6 +662,8 @@ export class WokShell extends Component {
     if (kind === "login") {
       this.token = asString(data.token);
       this.#user = asRecord(data.user) as Member;
+      const workspace = asRecord(data.workspace);
+      if (asString(workspace.orgName) || asString(workspace.name)) this.#setWorkspace(workspace);
       this.send(this.api, "setAuth", { auth: { kind: "bearer", token: this.token } });
       this.#api("GET", "bootstrap", undefined, "bootstrap");
       return;
@@ -683,9 +826,12 @@ export class WokShell extends Component {
   }
 
   #applyBootstrap(data: Record<string, unknown>): void {
+    this.#setWorkspace(asRecord(data.workspace));
     this.#members = asList<Member>(data.members);
     this.#channels = asList<Channel>(data.channels);
+    this.#channelId = this.#channels.find((channel) => channel.id === "c-general" || channel.name === "일반")?.id ?? this.#channels[0]?.id ?? "";
     this.#docs = asList<Doc>(data.docs);
+    this.#docId = "";
     this.#spaces = asList(data.spaces);
     this.#events = asList<EventItem>(data.events);
     this.send(this.calendar, "setSession", { userId: this.#user?.id ?? "", members: this.#members });
@@ -921,6 +1067,7 @@ export class WokShell extends Component {
 
   #showLogin(login: boolean): void {
     this.#loggedIn = !login;
+    this.send({ thing: "onboard", component: "control" }, "setVisible", { visible: false });
     this.send({ thing: "login", component: "control" }, "setVisible", { visible: login });
     if (login) {
       for (const id of ["menu", "rail", "sidebar", "split", "workspace", "status", "mobile-header", "mobile-tabs"]) {
@@ -931,8 +1078,55 @@ export class WokShell extends Component {
     this.#applyChrome();
   }
 
+  #showOnboard(): void {
+    this.#loggedIn = false;
+    this.send({ thing: "login", component: "control" }, "setVisible", { visible: false });
+    this.send({ thing: "onboard", component: "control" }, "setVisible", { visible: true });
+    this.send({ thing: "onboard-card", component: "panel" }, "setActiveCard", { index: 0 });
+    for (const id of ["menu", "rail", "sidebar", "split", "workspace", "status", "mobile-header", "mobile-tabs"]) {
+      this.send({ thing: id, component: "control" }, "setVisible", { visible: false });
+    }
+  }
+
+  #setUsage(usage: "business" | "personal"): void {
+    this.#usageType = usage;
+    this.send({ thing: "onboard-usage-biz", component: "button" }, "setDown", { down: usage === "business" });
+    this.send({ thing: "onboard-usage-personal", component: "button" }, "setDown", { down: usage === "personal" });
+    this.send({ thing: "onboard-usage-biz", component: "control" }, "setClassName", { className: usage === "business" ? "w-full onboard-choice is-selected" : "w-full onboard-choice" });
+    this.send({ thing: "onboard-usage-personal", component: "control" }, "setClassName", { className: usage === "personal" ? "w-full onboard-choice is-selected" : "w-full onboard-choice" });
+    this.send({ thing: "onboard-start", component: "control" }, "setEnabled", { enabled: true });
+  }
+
+  #prepareStep2(): void {
+    const personal = this.#usageType === "personal";
+    this.send({ thing: "onboard-step2-title", component: "label" }, "setCaption", { caption: personal ? "개인팀 생성" : "기업 생성" });
+    this.send({ thing: "onboard-org-label", component: "label" }, "setCaption", { caption: personal ? "개인팀" : "기업" });
+    this.send({ thing: "onboard-org", component: "edit" }, "setProps", { label: personal ? "개인팀 / 워크스페이스 이름" : "기업 이름", placeholder: personal ? "개인팀 / 워크스페이스 이름" : "기업 이름" });
+    this.send({ thing: "onboard-size-label", component: "label" }, "setCaption", { caption: personal ? "팀 규모" : "기업 규모" });
+    const sizes = personal ? ["1명 (개인)", "2–5명 (소규모 팀)"] : ["1–10명", "11–50명", "51–200명", "201–1,000명", "1,000명 이상"];
+    this.#orgSize = sizes[0] ?? this.#orgSize;
+    this.send({ thing: "onboard-size", component: "combo-box" }, "setItems", { items: sizes, itemIndex: 0 });
+    if (personal) {
+      this.#jobTitle = "프리랜서 / 개인";
+      this.send({ thing: "onboard-job", component: "combo-box" }, "setText", { text: "프리랜서 / 개인" });
+    }
+  }
+
+  #setWorkspace(workspace: Record<string, unknown>): void {
+    const name = asString(workspace.orgName, asString(workspace.name, this.#workspaceName));
+    const byos = asString(workspace.storageMode) === "byos";
+    this.#workspaceName = name || this.#workspaceName;
+    this.#planBadge = byos ? "BYOS 무료" : "무료";
+    const caption = `${this.#workspaceName} · ${this.#planBadge}`;
+    this.send({ thing: "side-workspace", component: "label" }, "setCaption", { caption });
+    this.send({ thing: "status", component: "status-bar" }, "setText", { text: `Wok.AI · ${caption}` });
+    this.send({ thing: "rail-brand", component: "label" }, "setCaption", { caption: this.#workspaceName.slice(0, 4) || "Wok" });
+  }
+
   #applyChrome(): void {
     if (!this.#loggedIn) return;
+    this.send({ thing: "onboard", component: "control" }, "setVisible", { visible: false });
+    this.send({ thing: "login", component: "control" }, "setVisible", { visible: false });
     const compact = this.#compact;
     const listPane = compact && this.#mobilePane === "list" && (this.module === "messenger" || this.module === "docs" || this.module === "wiki" || this.module === "drive" || this.module === "contacts" || this.module === "approval");
     this.send({ thing: "menu", component: "control" }, "setVisible", { visible: !compact });
@@ -966,7 +1160,7 @@ export class WokShell extends Component {
     this.#user = null;
     this.#loggedIn = false;
     this.send(this.api, "setAuth", { auth: { kind: "none" } });
-    this.#showLogin(true);
+    this.#showOnboard();
   }
 
   #toggleTheme(): void {

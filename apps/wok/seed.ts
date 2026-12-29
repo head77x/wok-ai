@@ -37,6 +37,13 @@ export function seedItems(passwordHashes: Record<string, string>): DatabaseItem[
     PK: T, SK: sk.meta, kind: "tenant", name: "한빛테크", locale: "ko",
     ...gsiSearch("tenant", TENANT),
   }));
+  items.push(item({
+    PK: T, SK: sk.workspace, kind: "workspace",
+    usageType: "business", orgName: "한빛테크", orgSize: "11–50명", industry: "IT / 소프트웨어",
+    region: "대한민국", storageMode: "hosted", plan: "free", createdAt: "2026-12-01T00:00:00.000Z",
+    name: "한빛테크",
+    ...gsiSearch("workspace", TENANT),
+  }));
 
   const depts = [
     { id: "d-root", name: "한빛테크", parentId: "" },
@@ -58,6 +65,10 @@ export function seedItems(passwordHashes: Record<string, string>): DatabaseItem[
       ...gsiSearch("user", user.id),
       searchTitle: user.name, searchBody: `${user.title} ${user.email} ${user.phone}`,
     }));
+    items.push({
+      PK: pk.global(), SK: sk.email(user.email), kind: "email-index",
+      tenant: TENANT, userId: user.id, email: user.email,
+    });
   }
 
   const channels = [
@@ -353,6 +364,144 @@ export function seedFiles(): Array<{ key: string; text: string }> {
     { key: "file-n-spec", text: "레일 아이콘 간격 8px, 선택 시 강조색 #3370ff" },
     { key: "file-n-old", text: "trashed-placeholder" },
   ];
+}
+
+export type StarterWorkspace = {
+  tenant: string;
+  usageType: "business" | "personal";
+  orgName: string;
+  orgSize: string;
+  industry: string;
+  region: string;
+  storageMode: "hosted" | "byos";
+  marketingOptIn: boolean;
+  createdAt: string;
+  user: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    name: string;
+    title: string;
+    phone: string;
+    passwordHash: string;
+  };
+};
+
+/** Clean starter items for a newly onboarded tenant. */
+export function starterItems(workspace: StarterWorkspace): DatabaseItem[] {
+  const tenant = workspace.tenant;
+  const T = pk.tenant(tenant);
+  const user = workspace.user;
+  const orgName = workspace.orgName;
+  const generalId = `${tenant}-general`;
+  const noticeId = `${tenant}-notice`;
+  const docId = `${tenant}-welcome`;
+  const createdAt = workspace.createdAt;
+  const item = (partial: DatabaseItem): DatabaseItem => ({ tenant, ...partial });
+  const items: DatabaseItem[] = [];
+
+  items.push(item({
+    PK: T, SK: sk.meta, kind: "tenant", name: orgName, locale: "ko",
+    ...gsiSearch("tenant", tenant),
+  }));
+  items.push(item({
+    PK: T, SK: sk.workspace, kind: "workspace",
+    usageType: workspace.usageType, orgName, orgSize: workspace.orgSize, industry: workspace.industry,
+    region: workspace.region, storageMode: workspace.storageMode, plan: "free",
+    marketingOptIn: workspace.marketingOptIn, createdAt, name: orgName,
+    ...gsiSearch("workspace", tenant),
+  }));
+  items.push(item({
+    PK: T, SK: sk.dept("d-root"), kind: "dept", id: "d-root", name: orgName, parentId: "",
+    ...gsiSearch("dept", `${tenant}-d-root`),
+  }));
+  items.push(item({
+    PK: T, SK: sk.user(user.id), kind: "user",
+    id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName,
+    name: user.name, title: user.title, phone: user.phone, deptId: "d-root",
+    role: "admin", presence: "online", passwordHash: user.passwordHash,
+    ...gsiUser(user.id, "PROFILE", user.id),
+    ...gsiSearch("user", user.id),
+    searchTitle: user.name, searchBody: `${user.title} ${user.email} ${user.phone}`,
+  }));
+  items.push({
+    PK: pk.global(), SK: sk.email(user.email), kind: "email-index",
+    tenant, userId: user.id, email: user.email,
+  });
+
+  const channels = [
+    { id: generalId, name: "일반", type: "group", topic: `${orgName} 전체 대화` },
+    { id: noticeId, name: "공지", type: "group", topic: `${orgName} 공지` },
+  ];
+  for (const channel of channels) {
+    items.push(item({
+      PK: T, SK: sk.channel(channel.id), kind: "channel", ...channel, memberIds: [user.id],
+      ...gsiSearch("channel", channel.id), searchTitle: channel.name, searchBody: channel.topic,
+    }));
+    items.push(item({
+      PK: pk.channel(channel.id), SK: sk.member(user.id), kind: "member", channelId: channel.id, userId: user.id,
+      ...gsiUser(user.id, "CHANNEL", channel.id),
+    }));
+  }
+
+  const welcome = `${orgName} 워크스페이스에 오신 것을 환영합니다. #일반에서 대화를 시작하고, 문서와 캘린더, 할 일로 바로 협업을 이어가세요.`;
+  items.push(item({
+    PK: pk.channel(generalId), SK: sk.message(createdAt, `${tenant}-welcome-msg`), kind: "message",
+    id: `${tenant}-welcome-msg`, channelId: generalId, authorId: user.id, text: welcome,
+    threadId: "", createdAt, edited: false, deleted: false, reactions: {}, pinned: true, urgent: false, attachments: [],
+    ...gsiSearch("message", `${tenant}-welcome-msg`), searchTitle: welcome.slice(0, 40), searchBody: welcome,
+  }));
+  items.push(item({
+    PK: pk.channel(noticeId), SK: sk.message(createdAt, `${tenant}-notice-msg`), kind: "message",
+    id: `${tenant}-notice-msg`, channelId: noticeId, authorId: user.id,
+    text: `${orgName} 공지 채널입니다. 중요한 소식은 여기에 남겨 주세요.`,
+    threadId: "", createdAt, edited: false, deleted: false, reactions: {}, pinned: true, urgent: false, attachments: [],
+    ...gsiSearch("message", `${tenant}-notice-msg`), searchTitle: `${orgName} 공지`, searchBody: `${orgName} 공지 채널`,
+  }));
+
+  const docTitle = `${orgName} 워크스페이스 시작 가이드`;
+  const tree = docTree(docTitle, [
+    `${orgName} 워크스페이스가 준비되었습니다.`,
+    "메신저, 문서, 캘린더, 할 일, 드라이브를 한곳에서 사용할 수 있습니다.",
+    "Wok.AI는 무료로 시작할 수 있습니다. ECM 용량이 커지면 Pro 전환이 필요할 수 있고, 본인 스토리지(BYOS)를 연결하면 ECM도 무료입니다.",
+  ]);
+  items.push(item({
+    PK: T, SK: sk.doc(docId), kind: "doc", id: docId, title: docTitle, ownerId: user.id, updatedAt: createdAt,
+    tree, wikiSpaceId: "", parentId: "",
+    ...gsiSearch("doc", docId), searchTitle: docTitle, searchBody: docTitle,
+  }));
+
+  const calendars = [
+    { id: "personal", name: "내 캘린더", color: "#3370ff" },
+    { id: "team", name: "팀 일정", color: "#0ea5e9" },
+    { id: "company", name: "회사 행사/공휴일", color: "#f59e0b" },
+  ];
+  for (const calendar of calendars) {
+    items.push(item({
+      PK: T, SK: sk.calendar(calendar.id), kind: "calendar", ...calendar, ownerId: user.id, visible: true,
+      ...gsiSearch("calendar", `${tenant}-${calendar.id}`), searchTitle: calendar.name, searchBody: calendar.name,
+    }));
+  }
+
+  const taskId = `${tenant}-onboard-task`;
+  items.push(item({
+    PK: T, SK: sk.task(taskId), kind: "task", id: taskId, listId: "inbox",
+    title: "온보딩 체크리스트: 워크스페이스 둘러보기", status: "todo", assigneeId: user.id,
+    due: "", priority: "medium", parentId: "",
+    description: "메신저 환영 메시지를 확인하고, 시작 가이드 문서를 열어 보세요.",
+    ...gsiUser(user.id, "TASK", taskId),
+    ...gsiSearch("task", taskId), searchTitle: "온보딩 체크리스트: 워크스페이스 둘러보기",
+    searchBody: "메신저 환영 메시지와 시작 가이드",
+  }));
+
+  items.push(item({
+    PK: pk.drive(tenant), SK: sk.node("n-root"), kind: "drive", id: "n-root", parentId: "", name: "드라이브",
+    type: "folder", mime: "", size: 0, starred: false, trashed: false, ownerId: user.id, storageKey: "", shareToken: "",
+    ...gsiSearch("file", `${tenant}-n-root`), searchTitle: "드라이브", searchBody: "드라이브",
+  }));
+
+  return items;
 }
 
 function docTree(title: string, paragraphs: string[]): DatabaseItem {

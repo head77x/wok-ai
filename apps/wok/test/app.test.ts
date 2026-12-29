@@ -61,6 +61,13 @@ test("login opens the Korean workspace and messenger shows seed channels", async
     return answers.find((item) => item.action === name)?.payload as { element?: { text?: string; layout?: { visible?: boolean }; nodes?: unknown } };
   };
 
+  const onboardVisible = await ask("inspect", { id: "onboard" });
+  assert.equal(onboardVisible.element?.layout?.visible, true);
+  const onboardHeading = await ask("inspect", { id: "onboard-title" });
+  assert.match(onboardHeading.element?.text ?? "", /어떻게 사용하시겠습니까/);
+
+  program.send({ thing: "shell", component: "wok-shell" }, "onShowLogin", {});
+  await program.whenIdle();
   const loginVisible = await ask("inspect", { id: "login" });
   assert.equal(loginVisible.element?.layout?.visible, true);
 
