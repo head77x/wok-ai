@@ -284,9 +284,10 @@ function addOnboarding(program: Program): void {
     onClick: { ...SHELL, action: "onPickPersonal" },
   }));
   onboardField(program, "onboard-usage-personal-desc", "onboard-step1", 24, "label", Label, { caption: "1인 업무·개인 프로젝트·소규모 개인팀", alignment: "center", wordWrap: true });
-  onboardField(program, "onboard-price", "onboard-step1", 108, "label", Label, {
+  onboardField(program, "onboard-price", "onboard-step1", 168, "label", Label, {
     caption: "기본 무료 사용: Wok.AI는 무료로 시작하고 사용할 수 있습니다.  Pro 버전 안내: 제공되는 클라우드 ECM(파일·문서) 스토리지 용량에 따라 Pro 유료 요금제 전환이 필요할 수 있습니다.  자체 스토리지(BYOS) 완전 무료: ECM도 고객 본인의 스토리지(자체 S3 등)를 연결해 이용하면 무료로 사용할 수 있습니다.",
     wordWrap: true,
+    layout: "top",
   });
   program.addThing(control("onboard-start", { parent: "onboard-step1", height: 48, width: 520, enabled: false, className: "w-full min-h-[44px]" }, "button", Button, {
     caption: "시작하기",
@@ -324,9 +325,10 @@ function addOnboarding(program: Program): void {
     itemIndex: 0,
     onClick: { ...SHELL, action: "onStoragePick" },
   });
-  onboardField(program, "onboard-price2", "onboard-step2", 88, "label", Label, {
+  onboardField(program, "onboard-price2", "onboard-step2", 104, "label", Label, {
     caption: "Wok.AI는 무료로 사용할 수 있습니다. Pro 버전 전환은 ECM(파일·문서) 용량에 따라 유료 요금제가 필요할 수 있으며, ECM도 고객 본인의 스토리지를 이용하는 경우 무료로 제공됩니다.",
     wordWrap: true,
+    layout: "top",
   });
   onboardField(program, "onboard-marketing", "onboard-step2", 72, "check-box", CheckBox, {
     caption: "Wok.AI는 업데이트 및 제품 소식을 나에게 보낼 수 있습니다. 언제든지 구독을 취소할 수 있다는 것을 이해합니다.",
