@@ -50,6 +50,14 @@ export class WokApi extends Component {
   storage: Address = { thing: "files", component: "storage" };
   /** password hashing and JWT */
   auth: Address = { thing: "auth", component: "auth-session" };
+  /** passwordless email one-time codes */
+  otp: Address = { thing: "otp", component: "auth-otp" };
+  /** email-memory or email-ses */
+  mail: Address = { thing: "mail", component: "email" };
+  /** When true, GET /api/dev/mailbox lists email-memory messages for local development. */
+  devMailbox = false;
+  /** Seconds before another OTP may be requested. */
+  otpCooldownSeconds = 30;
   /** http-server, http-lambda, or http-memory */
   server: Address = { thing: "http", component: "http-server" };
   /** text-search */
@@ -181,12 +189,32 @@ export class WokApi extends Component {
   #dispatch(req: Incoming): void {
     const job: Job = { req, data: {} };
     this.#jobs.set(req.id, job);
+    if (this.devMailbox && req.method === "GET" && req.path === "/api/dev/mailbox") {
+      this.send(this.mail, "list", { reply: this.replyTo("onJob", { jobId: req.id, step: "dev-mailbox" }) });
+      return;
+    }
+    if (req.method === "POST" && req.path === "/api/auth/otp/request") {
+      this.#otpRequest(job);
+      return;
+    }
+    if (req.method === "POST" && req.path === "/api/auth/otp/verify") {
+      this.#otpVerify(job);
+      return;
+    }
+    if (req.method === "POST" && req.path === "/api/auth/complete-setup") {
+      this.#completeSetup(job);
+      return;
+    }
+    if (req.method === "POST" && req.path === "/api/auth/demo") {
+      this.#demo(job);
+      return;
+    }
     if (req.method === "POST" && req.path === "/api/auth/login") {
       this.#login(job);
       return;
     }
     if (req.method === "POST" && req.path === "/api/auth/onboard") {
-      this.#onboard(job);
+      this.#fail(job, 410, "비밀번호 가입은 더 이상 사용하지 않습니다. 이메일 인증으로 시작해 주세요.");
       return;
     }
     const token = bearer(req.headers);
@@ -217,53 +245,266 @@ export class WokApi extends Component {
     });
   }
 
-  #onboard(job: Job): void {
-    const body = parseBody(job.req.body);
-    const usageType = asString(body.usageType) === "personal" ? "personal" : asString(body.usageType) === "business" ? "business" : "";
-    const firstName = asString(body.firstName).trim();
-    const lastName = asString(body.lastName).trim();
-    const email = asString(body.email).trim().toLowerCase();
-    const password = asString(body.password);
-    const orgName = asString(body.orgName).trim();
-    const region = asString(body.region, "대한민국").trim() || "대한민국";
-    if (!usageType || !firstName || !lastName || !email || !password || !orgName || !region) {
-      this.#fail(job, 400, "필수 항목을 모두 입력하세요.");
-      return;
-    }
-    if (password.length < 6) {
-      this.#fail(job, 400, "비밀번호는 6자 이상이어야 합니다.");
-      return;
-    }
-    if (!email.includes("@")) {
+  #otpRequest(job: Job): void {
+    const email = asString(parseBody(job.req.body).email).trim().toLowerCase();
+    if (!email || !email.includes("@")) {
       this.#fail(job, 400, "올바른 이메일을 입력하세요.");
       return;
     }
-    job.data.onboard = {
-      usageType,
-      firstName,
-      lastName,
-      email,
-      password,
-      orgName,
-      region,
-      title: asString(body.title, usageType === "personal" ? "프리랜서 / 개인" : "대표 / 임원"),
-      phone: `${asString(body.countryCode, "+82")} ${asString(body.phone).trim()}`.trim(),
-      orgSize: asString(body.orgSize, usageType === "personal" ? "1명 (개인)" : "1–10명"),
-      industry: asString(body.industry, "기타"),
-      storageMode: asString(body.storageMode) === "byos" ? "byos" : "hosted",
-      marketingOptIn: asBoolean(body.marketingOptIn),
-    };
     job.data.email = email;
+    this.send(this.otp, "requestCode", {
+      email,
+      reply: this.replyTo("onJob", { jobId: job.req.id, step: "otp-request" }),
+    });
+  }
+
+  #otpVerify(job: Job): void {
+    const body = parseBody(job.req.body);
+    const email = asString(body.email).trim().toLowerCase();
+    const code = asString(body.code).trim();
+    if (!email || !email.includes("@")) {
+      this.#fail(job, 400, "올바른 이메일을 입력하세요.");
+      return;
+    }
+    if (!/^\d{6}$/.test(code)) {
+      this.#fail(job, 400, "6자리 인증 코드를 입력하세요.");
+      return;
+    }
+    job.data.email = email;
+    this.send(this.otp, "verifyCode", {
+      email,
+      code,
+      reply: this.replyTo("onJob", { jobId: job.req.id, step: "otp-verify" }),
+    });
+  }
+
+  #completeSetup(job: Job): void {
+    const body = parseBody(job.req.body);
+    const setupToken = asString(body.setupToken);
+    const usageType = asString(body.usageType) === "personal" ? "personal" : asString(body.usageType) === "business" ? "business" : "";
+    const workspaceName = asString(body.workspaceName).trim();
+    if (!setupToken) {
+      this.#fail(job, 400, "설정 토큰이 필요합니다.");
+      return;
+    }
+    if (!usageType || !workspaceName) {
+      this.#fail(job, 400, "사용 유형과 워크스페이스 이름을 입력하세요.");
+      return;
+    }
+    job.data.setup = {
+      usageType,
+      workspaceName,
+      displayName: asString(body.displayName).trim(),
+      storageMode: asString(body.storageMode) === "byos" ? "byos" : "hosted",
+    };
+    this.send(this.auth, "verify", {
+      token: setupToken,
+      reply: this.replyTo("onJob", { jobId: job.req.id, step: "setup-token" }),
+    });
+  }
+
+  #demo(job: Job): void {
+    job.data.email = "jimin@hanbit.wok";
     this.send(this.database, "get", {
       table: this.table,
-      key: { PK: pk.global(), SK: sk.email(email) },
-      reply: this.replyTo("onJob", { jobId: job.req.id, step: "onboard-email" }),
+      key: { PK: pk.global(), SK: sk.email("jimin@hanbit.wok") },
+      reply: this.replyTo("onJob", { jobId: job.req.id, step: "demo-email" }),
     });
   }
 
   #continue(job: Job, step: string, payload: Record<string, unknown>): void {
     if (payload.error && step !== "presign") {
+      if (step === "otp-request" || step === "otp-verify") {
+        this.#fail(job, otpStatus(asString(payload.error)), otpMessage(asString(payload.error)));
+        return;
+      }
+      if (step === "setup-token") {
+        this.#fail(job, 401, "설정 토큰이 유효하지 않거나 만료되었습니다.");
+        return;
+      }
       this.#fail(job, 500, asString(payload.error, "요청을 처리하지 못했습니다."));
+      return;
+    }
+    if (step === "dev-mailbox") {
+      this.#ok(job, { messages: payload.messages ?? [] });
+      return;
+    }
+    if (step === "otp-request") {
+      this.#ok(job, { ok: true, email: asString(payload.email, asString(job.data.email)), cooldownSeconds: this.otpCooldownSeconds });
+      return;
+    }
+    if (step === "otp-verify") {
+      this.send(this.database, "get", {
+        table: this.table,
+        key: { PK: pk.global(), SK: sk.email(asString(payload.email, asString(job.data.email))) },
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "otp-email" }),
+      });
+      return;
+    }
+    if (step === "otp-email") {
+      const index = payload.item ? asRecord(payload.item) : null;
+      if (index && asString(index.tenant) && asString(index.userId)) {
+        job.data.tenant = asString(index.tenant);
+        this.send(this.database, "get", {
+          table: this.table,
+          key: { PK: pk.tenant(asString(index.tenant)), SK: sk.user(asString(index.userId)) },
+          reply: this.replyTo("onJob", { jobId: job.req.id, step: "otp-user" }),
+        });
+        return;
+      }
+      this.send(this.auth, "sign", {
+        claims: { purpose: "setup", email: asString(job.data.email), sub: asString(job.data.email) },
+        expiresIn: 900,
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "otp-setup-token" }),
+      });
+      return;
+    }
+    if (step === "otp-user") {
+      if (!payload.item) {
+        this.#fail(job, 401, "계정을 찾을 수 없습니다.");
+        return;
+      }
+      job.data.user = payload.item;
+      const user = asRecord(payload.item);
+      this.send(this.auth, "sign", {
+        claims: {
+          sub: asString(user.id),
+          tenant: asString(job.data.tenant, asString(user.tenant, this.tenant)),
+          role: asString(user.role, "member"),
+          roles: [asString(user.role, "member")],
+          name: asString(user.name),
+          email: asString(user.email),
+        },
+        expiresIn: 86400,
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "otp-sign" }),
+      });
+      return;
+    }
+    if (step === "otp-sign") {
+      job.data.token = payload.token;
+      this.send(this.database, "get", {
+        table: this.table,
+        key: { PK: pk.tenant(asString(job.data.tenant, this.tenant)), SK: sk.workspace },
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "otp-workspace" }),
+      });
+      return;
+    }
+    if (step === "otp-workspace") {
+      this.#ok(job, {
+        status: "authenticated",
+        token: job.data.token,
+        user: publicUser(asRecord(job.data.user)),
+        workspace: payload.item ?? { tenant: job.data.tenant },
+      });
+      return;
+    }
+    if (step === "otp-setup-token") {
+      this.#ok(job, { status: "needs_setup", setupToken: payload.token, email: asString(job.data.email) });
+      return;
+    }
+    if (step === "demo-email") {
+      const index = payload.item ? asRecord(payload.item) : null;
+      if (!index || !asString(index.userId)) {
+        this.#fail(job, 404, "데모 워크스페이스를 찾을 수 없습니다.");
+        return;
+      }
+      job.data.tenant = asString(index.tenant, this.tenant);
+      this.send(this.database, "get", {
+        table: this.table,
+        key: { PK: pk.tenant(asString(job.data.tenant)), SK: sk.user(asString(index.userId)) },
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "otp-user" }),
+      });
+      return;
+    }
+    if (step === "setup-token") {
+      const claims = asRecord(payload.claims);
+      if (asString(claims.purpose) !== "setup" || !asString(claims.email)) {
+        this.#fail(job, 401, "설정 토큰이 유효하지 않거나 만료되었습니다.");
+        return;
+      }
+      job.data.email = asString(claims.email).toLowerCase();
+      this.send(this.database, "get", {
+        table: this.table,
+        key: { PK: pk.global(), SK: sk.email(asString(job.data.email)) },
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "setup-email" }),
+      });
+      return;
+    }
+    if (step === "setup-email") {
+      if (payload.item) {
+        this.#fail(job, 409, "이미 등록된 이메일입니다. 인증 코드로 로그인해 주세요.");
+        return;
+      }
+      const setup = asRecord(job.data.setup);
+      const email = asString(job.data.email);
+      const tenant = `org-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`;
+      const userId = newId("u");
+      const displayName = asString(setup.displayName) || email.split("@")[0] || "사용자";
+      const usageType = asString(setup.usageType) === "personal" ? "personal" : "business";
+      const workspaceName = asString(setup.workspaceName);
+      job.data.tenant = tenant;
+      job.data.userId = userId;
+      job.data.workspace = {
+        tenant,
+        usageType,
+        orgName: workspaceName,
+        storageMode: asString(setup.storageMode, "hosted"),
+        plan: "free",
+        name: workspaceName,
+      };
+      const user = {
+        id: userId,
+        email,
+        firstName: displayName,
+        lastName: "",
+        name: displayName,
+        title: usageType === "personal" ? "개인" : "관리자",
+        phone: "",
+        passwordHash: "",
+      };
+      job.data.user = { ...user, role: "admin", deptId: "d-root", presence: "online", tenant };
+      const puts = starterItems({
+        tenant,
+        usageType,
+        orgName: workspaceName,
+        orgSize: usageType === "personal" ? "1명 (개인)" : "1–10명",
+        industry: "기타",
+        region: "대한민국",
+        storageMode: asString(setup.storageMode) === "byos" ? "byos" : "hosted",
+        marketingOptIn: false,
+        createdAt: nowIso(),
+        user,
+      });
+      this.send(this.database, "batchWrite", {
+        table: this.table,
+        puts,
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "setup-write" }),
+      });
+      return;
+    }
+    if (step === "setup-write") {
+      const user = asRecord(job.data.user);
+      this.send(this.auth, "sign", {
+        claims: {
+          sub: asString(user.id),
+          tenant: asString(job.data.tenant),
+          role: "admin",
+          roles: ["admin"],
+          name: asString(user.name),
+          email: asString(user.email),
+        },
+        expiresIn: 86400,
+        reply: this.replyTo("onJob", { jobId: job.req.id, step: "setup-sign" }),
+      });
+      return;
+    }
+    if (step === "setup-sign") {
+      this.#ok(job, {
+        status: "authenticated",
+        token: payload.token,
+        user: publicUser(asRecord(job.data.user)),
+        workspace: job.data.workspace,
+      }, 201);
       return;
     }
     if (step === "auth") {
@@ -355,111 +596,6 @@ export class WokApi extends Component {
     if (step === "login-sign") {
       const user = publicUser(asRecord(job.data.user));
       this.#ok(job, { token: payload.token, user });
-      return;
-    }
-    if (step === "onboard-email") {
-      if (payload.item) {
-        this.#fail(job, 409, "이미 등록된 이메일입니다. 로그인해 주세요.");
-        return;
-      }
-      this.send(this.database, "query", {
-        table: this.table,
-        partition: pk.tenant(this.tenant),
-        sort: "USER#",
-        sortOp: "begins_with",
-        reply: this.replyTo("onJob", { jobId: job.req.id, step: "onboard-demo-users" }),
-      });
-      return;
-    }
-    if (step === "onboard-demo-users") {
-      const email = asString(job.data.email);
-      const taken = asItems(payload.items).some((item) => asString(item.email).toLowerCase() === email);
-      if (taken) {
-        this.#fail(job, 409, "이미 등록된 이메일입니다. 로그인해 주세요.");
-        return;
-      }
-      const onboard = asRecord(job.data.onboard);
-      const tenant = `org-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`;
-      const userId = newId("u");
-      job.data.tenant = tenant;
-      job.data.userId = userId;
-      job.data.workspace = {
-        tenant,
-        usageType: asString(onboard.usageType),
-        orgName: asString(onboard.orgName),
-        orgSize: asString(onboard.orgSize),
-        industry: asString(onboard.industry),
-        region: asString(onboard.region),
-        storageMode: asString(onboard.storageMode, "hosted"),
-        plan: "free",
-        name: asString(onboard.orgName),
-      };
-      this.send(this.auth, "hashPassword", {
-        password: asString(onboard.password),
-        reply: this.replyTo("onJob", { jobId: job.req.id, step: "onboard-hash" }),
-      });
-      return;
-    }
-    if (step === "onboard-hash") {
-      const onboard = asRecord(job.data.onboard);
-      const tenant = asString(job.data.tenant);
-      const userId = asString(job.data.userId);
-      const firstName = asString(onboard.firstName);
-      const lastName = asString(onboard.lastName);
-      const name = `${lastName}${firstName}`.trim() || `${firstName} ${lastName}`.trim();
-      const createdAt = nowIso();
-      const user = {
-        id: userId,
-        email: asString(onboard.email),
-        firstName,
-        lastName,
-        name,
-        title: asString(onboard.title),
-        phone: asString(onboard.phone),
-        passwordHash: asString(payload.hash),
-      };
-      job.data.user = { ...user, role: "admin", deptId: "d-root", presence: "online", tenant };
-      const puts = starterItems({
-        tenant,
-        usageType: asString(onboard.usageType) === "personal" ? "personal" : "business",
-        orgName: asString(onboard.orgName),
-        orgSize: asString(onboard.orgSize),
-        industry: asString(onboard.industry),
-        region: asString(onboard.region),
-        storageMode: asString(onboard.storageMode) === "byos" ? "byos" : "hosted",
-        marketingOptIn: asBoolean(onboard.marketingOptIn),
-        createdAt,
-        user,
-      });
-      this.send(this.database, "batchWrite", {
-        table: this.table,
-        puts,
-        reply: this.replyTo("onJob", { jobId: job.req.id, step: "onboard-write" }),
-      });
-      return;
-    }
-    if (step === "onboard-write") {
-      const user = asRecord(job.data.user);
-      this.send(this.auth, "sign", {
-        claims: {
-          sub: asString(user.id),
-          tenant: asString(job.data.tenant),
-          role: "admin",
-          roles: ["admin"],
-          name: asString(user.name),
-          email: asString(user.email),
-        },
-        expiresIn: 86400,
-        reply: this.replyTo("onJob", { jobId: job.req.id, step: "onboard-sign" }),
-      });
-      return;
-    }
-    if (step === "onboard-sign") {
-      this.#ok(job, {
-        token: payload.token,
-        user: publicUser(asRecord(job.data.user)),
-        workspace: job.data.workspace,
-      }, 201);
       return;
     }
     this.#routeStep(job, step, payload);
@@ -1610,6 +1746,27 @@ export class WokApi extends Component {
 
 function asItems(value: unknown): DatabaseItem[] {
   return Array.isArray(value) ? (value as DatabaseItem[]) : [];
+}
+
+function otpStatus(error: string): number {
+  if (/Wait|cooldown/i.test(error)) return 429;
+  if (/Too many/i.test(error)) return 429;
+  if (/expired/i.test(error)) return 401;
+  if (/does not match/i.test(error)) return 401;
+  if (/not valid|6-digit/i.test(error)) return 400;
+  if (/No code|pending/i.test(error)) return 400;
+  return 400;
+}
+
+function otpMessage(error: string): string {
+  if (/Wait|cooldown/i.test(error)) return "잠시 후 다시 인증 코드를 요청해 주세요.";
+  if (/Too many/i.test(error)) return "시도 횟수를 초과했습니다. 인증 코드를 다시 요청해 주세요.";
+  if (/expired/i.test(error)) return "인증 코드가 만료되었습니다. 다시 요청해 주세요.";
+  if (/does not match/i.test(error)) return "인증 코드가 올바르지 않습니다.";
+  if (/not valid/i.test(error)) return "올바른 이메일을 입력하세요.";
+  if (/6-digit/i.test(error)) return "6자리 인증 코드를 입력하세요.";
+  if (/No code|pending/i.test(error)) return "먼저 인증 코드를 요청해 주세요.";
+  return "인증을 완료하지 못했습니다.";
 }
 
 function publicUser(user: Record<string, unknown>): Record<string, unknown> {

@@ -30,6 +30,32 @@
         "component": "auth-session"
       }
     },
+    "otp": {
+      "type": "Address",
+      "description": "passwordless email one-time codes",
+      "default": {
+        "thing": "otp",
+        "component": "auth-otp"
+      }
+    },
+    "mail": {
+      "type": "Address",
+      "description": "email-memory or email-ses",
+      "default": {
+        "thing": "mail",
+        "component": "email"
+      }
+    },
+    "devMailbox": {
+      "type": "boolean",
+      "description": "When true, GET /api/dev/mailbox lists email-memory messages for local development.",
+      "default": false
+    },
+    "otpCooldownSeconds": {
+      "type": "number",
+      "description": "Seconds before another OTP may be requested.",
+      "default": 30
+    },
     "server": {
       "type": "Address",
       "description": "http-server, http-lambda, or http-memory",

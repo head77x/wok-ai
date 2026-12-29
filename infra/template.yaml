@@ -10,6 +10,10 @@ Parameters:
     Type: String
     NoEcho: true
     Default: change-me-in-production
+  SESFromEmail:
+    Type: String
+    Default: "Wok.AI <noreply@oxcorp.ninja>"
+    Description: SES sender identity for passwordless OTP mail
   CustomDomainName:
     Type: String
     Default: ""
@@ -119,11 +123,20 @@ Resources:
           TABLE_NAME: !Ref WorkspaceTable
           FILES_BUCKET: !Ref FilesBucket
           AUTH_SECRET: !Ref AuthSecret
+          SES_FROM_EMAIL: !Ref SESFromEmail
+          SES_REGION: !Ref AWS::Region
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref WorkspaceTable
         - S3CrudPolicy:
             BucketName: !Ref FilesBucket
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: "*"
       Events:
         HttpApi:
           Type: HttpApi

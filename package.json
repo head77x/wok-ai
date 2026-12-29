@@ -2,7 +2,7 @@
   "name": "wok-ai",
   "version": "0.1.0",
   "private": true,
-  "description": "Wok.AI — Free open-source Lark-equivalent collaboration suite built with Vibe Prefab for AWS Lambda + DynamoDB + S3",
+  "description": "Wok.AI \u2014 Free open-source Lark-equivalent collaboration suite built with Vibe Prefab for AWS Lambda + DynamoDB + S3",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -16,7 +16,7 @@
     "manifest": "node node_modules/vibe-prefab/tools/component-manifest.mjs"
   },
   "dependencies": {
-    "vibe-prefab": "github:head77x/vibe-prefab#main"
+    "vibe-prefab": "github:head77x/vibe-prefab#42e54fd66fb86012df04386bb7aca98e0b2c7e2d"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
