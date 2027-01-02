@@ -60,16 +60,16 @@ const NAV = [
 ];
 
 const MORE_MODULES = [
-  { name: "wiki", caption: "위키" },
-  { name: "base", caption: "베이스" },
-  { name: "drive", caption: "드라이브" },
-  { name: "approval", caption: "승인" },
-  { name: "contacts", caption: "조직도" },
-  { name: "mail", caption: "메일" },
-  { name: "minutes", caption: "회의록" },
-  { name: "okr", caption: "OKR" },
-  { name: "forms", caption: "설문" },
-  { name: "workplace", caption: "워크플레이스" },
+  { name: "wiki", caption: "위키", icon: "📚" },
+  { name: "base", caption: "베이스", icon: "▦" },
+  { name: "drive", caption: "드라이브", icon: "📁" },
+  { name: "approval", caption: "승인", icon: "📝" },
+  { name: "contacts", caption: "조직도", icon: "👥" },
+  { name: "mail", caption: "메일", icon: "✉️" },
+  { name: "minutes", caption: "회의록", icon: "🗒️" },
+  { name: "okr", caption: "OKR", icon: "🎯" },
+  { name: "forms", caption: "설문", icon: "📋" },
+  { name: "workplace", caption: "워크플레이스", icon: "🏠" },
 ];
 
 type UiOptions = {
@@ -193,12 +193,13 @@ export function createWokUiProgram(options: UiOptions): Program {
   program.addThing({
     id: "more-modal",
     components: [
-      use("control", Control, { width: 360, height: 480, className: "max-w-[94vw]" }),
+      use("control", Control, { width: 360, height: 480 }),
       use("modal", Modal, { title: "더보기", mode: "drawer", side: "right" }),
     ],
   });
-  program.addThing(control("more-list", { parent: "more-modal", left: 12, top: 12, width: 336, height: 400 }, "list-box", ListBox, {
+  program.addThing(control("more-list", { parent: "more-modal", align: "client", margins: { left: 8, right: 8, top: 8, bottom: 8 } }, "list-box", ListBox, {
     items: [...MORE_MODULES.map((item) => item.caption), "로그아웃"],
+    icons: [...MORE_MODULES.map((item) => item.icon), "🚪"],
     onClick: { ...SHELL, action: "onMorePick" },
   }));
 

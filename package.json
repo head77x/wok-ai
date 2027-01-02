@@ -16,7 +16,7 @@
     "manifest": "node node_modules/vibe-prefab/tools/component-manifest.mjs"
   },
   "dependencies": {
-    "vibe-prefab": "github:head77x/vibe-prefab#42e54fd66fb86012df04386bb7aca98e0b2c7e2d"
+    "vibe-prefab": "github:head77x/vibe-prefab#2f652b80fc4b0d88e48cb9ee6d042b9815c3921e"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
